@@ -3,541 +3,305 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CamPanel — Multi-Device Live Camera & Cloud Sync</title>
+  <title>CamPanel</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
-      --bg: #0b0f17;
-      --card: #131a26;
-      --card-2: #192232;
-      --text: #eef2f7;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --green: #22c55e;
-      --danger: #ef4444;
-      --border: rgba(255, 255, 255, 0.09);
-    }
-    * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+      background: #0e131f;
+      color: #f1f5f9;
+      padding: 16px;
     }
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
-    .topbar {
-      display: flex; flex-wrap: wrap; gap: 10px;
-      align-items: center; justify-content: space-between;
-      background: var(--card); border: 1px solid var(--border);
-      padding: 12px 16px; border-radius: 12px; margin-bottom: 16px;
+    .box {
+      max-width: 900px;
+      margin: 0 auto 16px;
+      background: #172033;
+      border: 1px solid #2a3754;
+      border-radius: 10px;
+      padding: 16px;
     }
-    .brand { font-weight: 700; font-size: 1.05rem; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px; margin-bottom: 16px;
-    }
-    h2, h3 { margin: 0 0 12px; font-size: 1rem; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
     input, select {
-      width: 100%; padding: 9px 11px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--card-2);
-      color: var(--text); margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0e131f;
+      color: #f1f5f9;
     }
     button {
-      padding: 9px 14px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--accent);
-      color: #fff; font-weight: 600; cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 0;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
     }
-    button.green { background: var(--green); color: #052e16; }
-    button.secondary { background: var(--card-2); color: var(--text); }
-    button.danger { background: var(--danger); }
-    .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
-    .video-box {
-      background: #05070b; border: 1px solid var(--border);
-      border-radius: 10px; overflow: hidden; min-height: 260px;
-      display: flex; align-items: center; justify-content: center;
-      position: relative;
-    }
+    button.gray { background: #334155; }
+    button.red { background: #dc2626; }
     video {
-      width: 100%; max-height: 520px; object-fit: contain;
-      display: block; background: #000;
+      width: 100%;
+      max-height: 460px;
+      background: #000;
+      border-radius: 8px;
+      margin-top: 12px;
     }
-    .badge {
-      display: inline-block; padding: 3px 8px; border-radius: 999px;
-      font-size: 0.78rem; background: var(--card-2); border: 1px solid var(--border);
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #2a3754; }
+    .msg { color: #93c5fd; font-size: 0.9rem; margin-top: 8px; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="topbar">
-      <div class="row">
-        <span class="brand">CamPanel</span>
-        <span id="syncBadge" class="badge">Sync: Ready</span>
-        <span id="rtcBadge" class="badge">Stream: Idle</span>
+
+  <!-- Login & Register -->
+  <div id="authBox" class="box">
+    <h2>CamPanel Login</h2>
+    <div class="row">
+      <input id="userInput" placeholder="Username" />
+      <input id="pinInput" placeholder="PIN / Password" />
+      <button onclick="signIn()">Sign In</button>
+      <button class="gray" onclick="createAccount()">Create Account</button>
+    </div>
+    <div id="authMsg" class="msg"></div>
+  </div>
+
+  <!-- Main Panel -->
+  <div id="mainBox" class="box hidden">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <strong id="whoAmI"></strong>
+        <span id="syncStatus" class="msg" style="margin-left: 10px;"></span>
       </div>
-      <div class="row">
-        <span id="activeUserLabel" class="status" style="margin:0;">Signed out</span>
-        <button id="logoutBtn" class="secondary hidden" onclick="logout()">Sign Out</button>
-      </div>
+      <button class="gray" onclick="signOut()">Sign Out</button>
     </div>
 
-    <!-- Sign In / Register -->
-    <div id="authCard" class="grid-2">
-      <div class="card">
-        <h2>Sign In</h2>
-        <label>Username</label>
-        <input id="loginUser" type="text" placeholder="admin or username" />
-        <label>PIN / Password (plain text)</label>
-        <input id="loginPin" type="text" placeholder="Enter PIN or password" />
-        <button onclick="login()">Sign In</button>
-        <div id="loginMsg" class="status"></div>
-      </div>
+    <hr style="border-color: #2a3754; margin: 14px 0;" />
 
-      <div class="card">
-        <h2>Create Account</h2>
-        <label>New Username</label>
-        <input id="regUser" type="text" placeholder="e.g. camera_phone" />
-        <label>PIN / Password (plain text)</label>
-        <input id="regPin" type="text" placeholder="e.g. 1234" />
-        <button class="secondary" onclick="registerAccount()">Create & Sync</button>
-        <div id="regMsg" class="status"></div>
-      </div>
+    <!-- Multi-Viewer Camera -->
+    <h3>Phone Camera (PC + Phone at the Same Time)</h3>
+    <div class="row">
+      <select id="camSide">
+        <option value="environment">Back Camera</option>
+        <option value="user">Front Camera</option>
+      </select>
+      <button onclick="startCamera()">Start Camera (Camera Phone)</button>
+      <button class="gray" onclick="watchCamera()">Watch Camera (PC / Phone)</button>
+      <button class="red" onclick="stopCamera()">Stop</button>
     </div>
+    <div id="camMsg" class="msg">Idle</div>
+    <video id="videoEl" class="hidden" autoplay playsinline muted></video>
 
-    <!-- Main Dashboard -->
-    <div id="appSection" class="hidden">
-      <div class="card">
-        <h2>Multi-Viewer Phone Camera (Simultaneous PC + iPhone Viewing)</h2>
-        <div class="row" style="margin-bottom: 12px;">
-          <select id="facingSelect" style="width:auto; margin:0;">
-            <option value="environment">Back Camera</option>
-            <option value="user">Front Camera</option>
-          </select>
-          <button class="green" onclick="startCameraBroadcast()">Start Camera (This Device)</button>
-          <button class="secondary" onclick="connectAsViewer()">Watch Camera (PC / iPhone)</button>
-          <button class="danger" onclick="stopAllStreams()">Stop</button>
-          <button class="secondary" onclick="toggleFullscreen()">Fullscreen</button>
-        </div>
+    <hr style="border-color: #2a3754; margin: 16px 0;" />
 
-        <div id="videoBox" class="video-box">
-          <span id="videoPlaceholder" class="status">
-            On your camera phone, tap <b>Start Camera</b>. On your PC and iPhone, tap <b>Watch Camera</b> at the same time.
-          </span>
-          <video id="liveVideo" class="hidden" autoplay playsinline muted></video>
-        </div>
-        <div id="streamStatus" class="status">
-          Supports multiple simultaneous viewers—each viewer gets its own WebRTC stream from the camera phone.
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3>Admin PIN Update (Plain Text)</h3>
-          <label>New Admin PIN</label>
-          <input id="newAdminPin" type="text" placeholder="New admin PIN" />
-          <button onclick="updateAdminPin()">Update Admin PIN</button>
-          <div id="adminMsg" class="status"></div>
-        </div>
-
-        <div class="card">
-          <h3>Synced Accounts (Plain Text)</h3>
-          <table>
-            <thead>
-              <tr><th>Username</th><th>PIN</th></tr>
-            </thead>
-            <tbody id="accountsTableBody"></tbody>
-          </table>
-        </div>
-      </div>
+    <!-- Admin PIN & Accounts -->
+    <h3>Admin PIN & Synced Accounts</h3>
+    <div class="row">
+      <input id="newAdminPin" placeholder="New admin PIN" />
+      <button onclick="saveAdminPin()">Update Admin PIN</button>
+      <button class="gray" onclick="loadAccounts()">Refresh Accounts</button>
     </div>
+    <div id="adminMsg" class="msg"></div>
+
+    <table>
+      <thead>
+        <tr><th>Username</th><th>PIN</th></tr>
+      </thead>
+      <tbody id="accBody"></tbody>
+    </table>
   </div>
 
   <script>
     const SUPABASE_URL = "https://kdyucquakcjatpvdgzse.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_H1w41EDAiPkD3z35UrRD_Q_W61SbM5d";
+    const SUPABASE_ANON_KEY = "YOUR_ANON_KEY";
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const LOCAL_ACCOUNTS_KEY = "campanel_local_accounts_v1";
-    const MY_PEER_ID = "peer_" + Math.random().toString(36).slice(2, 10);
-    const ICE_CONFIG = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
+    const MY_ID = "id_" + Math.random().toString(36).slice(2, 9);
+    const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
     let currentUser = null;
-    let signalChannel = null;
-    let localCameraStream = null;
-    let isBroadcaster = false;
+    let localStream = null;
+    let isSender = false;
+    const senderPeers = new Map(); // viewerId -> RTCPeerConnection
+    let viewerPc = null;
+    let senderId = null;
 
-    // Map<viewerId, RTCPeerConnection> on the camera phone (supports unlimited simultaneous viewers)
-    const broadcasterPeers = new Map();
-    // Single RTCPeerConnection when this device is watching
-    let viewerPeer = null;
-    let activeBroadcasterId = null;
-
-    function getLocalAccounts() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY)) || { admin: "1234" };
-      } catch {
-        return { admin: "1234" };
-      }
+    function getLocalMap() {
+      return JSON.parse(localStorage.getItem("campanel_acc") || '{"admin":"1234"}');
     }
 
-    function saveLocalAccounts(acc) {
-      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(acc));
+    function setLocalMap(map) {
+      localStorage.setItem("campanel_acc", JSON.stringify(map));
     }
 
-    function escapeHtml(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
+    function renderTable(map) {
+      const body = document.getElementById("accBody");
+      body.innerHTML = Object.entries(map)
+        .map(([u, p]) => `<tr><td>${u}</td><td>${p}</td></tr>`)
+        .join("");
     }
 
-    async function pullCloudAccounts() {
+    async function loadAccounts() {
+      const map = getLocalMap();
       const { data, error } = await sb.from("campanel_accounts").select("username, pin");
       if (error) {
-        document.getElementById("syncBadge").textContent = "Sync: Local fallback";
-        return getLocalAccounts();
+        document.getElementById("syncStatus").textContent = "Local only (" + error.message + ")";
+      } else {
+        for (const row of data || []) map[row.username] = row.pin;
+        setLocalMap(map);
+        document.getElementById("syncStatus").textContent = "Cloud synced";
       }
-      const merged = getLocalAccounts();
-      for (const row of data || []) {
-        if (row.username) merged[row.username] = row.pin;
-      }
-      saveLocalAccounts(merged);
-      document.getElementById("syncBadge").textContent = "Sync: Supabase Connected";
-      renderAccountsTable(merged);
-      return merged;
+      renderTable(map);
+      return map;
     }
 
-    function renderAccountsTable(acc) {
-      const tbody = document.getElementById("accountsTableBody");
-      if (!tbody) return;
-      tbody.innerHTML = "";
-      Object.entries(acc).forEach(([user, pin]) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${escapeHtml(user)}</td><td>${escapeHtml(pin)}</td>`;
-        tbody.appendChild(tr);
-      });
-    }
-
-    async function pushAccountToCloud(username, pin) {
-      const acc = getLocalAccounts();
-      acc[username] = pin;
-      saveLocalAccounts(acc);
-      renderAccountsTable(acc);
+    async function upsertAccount(username, pin) {
+      const map = getLocalMap();
+      map[username] = pin;
+      setLocalMap(map);
+      renderTable(map);
 
       const { error } = await sb
         .from("campanel_accounts")
         .upsert({ username, pin, updated_at: new Date().toISOString() }, { onConflict: "username" });
 
       if (error) {
-        document.getElementById("syncBadge").textContent = "Sync: Pending (" + error.message + ")";
+        document.getElementById("syncStatus").textContent = "Sync error: " + error.message;
         return false;
       }
-      document.getElementById("syncBadge").textContent = "Sync: Saved to Supabase";
+      document.getElementById("syncStatus").textContent = "Saved to cloud";
       return true;
     }
 
-    async function login() {
-      const u = document.getElementById("loginUser").value.trim();
-      const p = document.getElementById("loginPin").value;
-      const acc = await pullCloudAccounts();
-      if (!u || !p) {
-        document.getElementById("loginMsg").textContent = "Enter both username and PIN/password.";
-        return;
-      }
-      if (acc[u] === p) {
+    async function signIn() {
+      const u = document.getElementById("userInput").value.trim();
+      const p = document.getElementById("pinInput").value;
+      const map = await loadAccounts();
+      if (u && p && map[u] === p) {
         currentUser = u;
-        enterApp();
+        document.getElementById("authBox").classList.add("hidden");
+        document.getElementById("mainBox").classList.remove("hidden");
+        document.getElementById("whoAmI").textContent = "Signed in: " + u;
+        await loadAccounts();
       } else {
-        document.getElementById("loginMsg").textContent = "Invalid username or PIN/password.";
+        document.getElementById("authMsg").textContent = "Wrong username or PIN.";
       }
     }
 
-    async function registerAccount() {
-      const u = document.getElementById("regUser").value.trim();
-      const p = document.getElementById("regPin").value;
+    async function createAccount() {
+      const u = document.getElementById("userInput").value.trim();
+      const p = document.getElementById("pinInput").value;
       if (!u || !p) {
-        document.getElementById("regMsg").textContent = "Enter username and PIN/password.";
+        document.getElementById("authMsg").textContent = "Enter username and PIN first.";
         return;
       }
-      const ok = await pushAccountToCloud(u, p);
-      document.getElementById("regMsg").textContent = ok
-        ? "Account created and synced to Supabase."
-        : "Saved locally; cloud sync pending.";
+      const ok = await upsertAccount(u, p);
+      document.getElementById("authMsg").textContent = ok ? "Account created & synced." : "Saved locally.";
     }
 
-    async function updateAdminPin() {
-      const newPin = document.getElementById("newAdminPin").value;
-      if (!newPin) {
-        document.getElementById("adminMsg").textContent = "Enter a new admin PIN.";
-        return;
-      }
-      const ok = await pushAccountToCloud("admin", newPin);
-      document.getElementById("adminMsg").textContent = ok
-        ? "Admin PIN updated and synced."
-        : "Admin PIN updated locally (cloud sync pending).";
+    async function saveAdminPin() {
+      const pin = document.getElementById("newAdminPin").value;
+      if (!pin) return;
+      const ok = await upsertAccount("admin", pin);
+      document.getElementById("adminMsg").textContent = ok ? "Admin PIN synced." : "Saved locally.";
     }
 
-    function enterApp() {
-      document.getElementById("authCard").classList.add("hidden");
-      document.getElementById("appSection").classList.remove("hidden");
-      document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("activeUserLabel").textContent = "Signed in: " + currentUser;
-      initSignalingChannel();
-    }
-
-    function logout() {
-      stopAllStreams();
-      if (signalChannel) {
-        sb.removeChannel(signalChannel);
-        signalChannel = null;
-      }
+    function signOut() {
+      stopCamera();
       currentUser = null;
-      document.getElementById("appSection").classList.add("hidden");
-      document.getElementById("logoutBtn").classList.add("hidden");
-      document.getElementById("authCard").classList.remove("hidden");
-      document.getElementById("activeUserLabel").textContent = "Signed out";
+      document.getElementById("mainBox").classList.add("hidden");
+      document.getElementById("authBox").classList.remove("hidden");
     }
 
-    function initSignalingChannel() {
-      if (signalChannel) return;
+    // --- WebRTC Multi-Viewer over Supabase Broadcast ---
+    const room = sb.channel("campanel_room_v1");
 
-      signalChannel = sb.channel("campanel_live_webrtc_v1", {
-        config: { broadcast: { self: false } }
-      });
+    room
+      .on("broadcast", { event: "join" }, async ({ payload }) => {
+        if (!isSender || !localStream) return;
+        const pc = new RTCPeerConnection(ICE);
+        senderPeers.set(payload.from, pc);
+        localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
 
-      signalChannel
-        .on("broadcast", { event: "viewer-join" }, async ({ payload }) => {
-          if (!isBroadcaster || !localCameraStream) return;
-          await createOfferForViewer(payload.viewerId);
-        })
-        .on("broadcast", { event: "broadcaster-ready" }, async ({ payload }) => {
-          if (!isBroadcaster && !viewerPeer) {
-            activeBroadcasterId = payload.broadcasterId;
-            await requestStreamFromBroadcaster();
+        pc.onicecandidate = (e) => {
+          if (e.candidate) {
+            room.send({ type: "broadcast", event: "ice", payload: { from: MY_ID, to: payload.from, cand: e.candidate } });
           }
-        })
-        .on("broadcast", { event: "webrtc-offer" }, async ({ payload }) => {
-          if (payload.targetId !== MY_PEER_ID) return;
-          await handleOfferAsViewer(payload.fromId, payload.sdp);
-        })
-        .on("broadcast", { event: "webrtc-answer" }, async ({ payload }) => {
-          if (payload.targetId !== MY_PEER_ID || !isBroadcaster) return;
-          const pc = broadcasterPeers.get(payload.fromId);
-          if (pc) {
-            await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        room.send({ type: "broadcast", event: "offer", payload: { from: MY_ID, to: payload.from, sdp: offer } });
+        document.getElementById("camMsg").textContent = "Broadcasting to " + senderPeers.size + " viewer(s)";
+      })
+      .on("broadcast", { event: "offer" }, async ({ payload }) => {
+        if (payload.to !== MY_ID) return;
+        senderId = payload.from;
+        if (viewerPc) viewerPc.close();
+        viewerPc = new RTCPeerConnection(ICE);
+
+        viewerPc.ontrack = (e) => {
+          const v = document.getElementById("videoEl");
+          v.srcObject = e.streams[0];
+          v.classList.remove("hidden");
+          document.getElementById("camMsg").textContent = "Watching live stream";
+        };
+
+        viewerPc.onicecandidate = (e) => {
+          if (e.candidate) {
+            room.send({ type: "broadcast", event: "ice", payload: { from: MY_ID, to: senderId, cand: e.candidate } });
           }
-        })
-        .on("broadcast", { event: "webrtc-ice" }, async ({ payload }) => {
-          if (payload.targetId !== MY_PEER_ID) return;
-          const pc = isBroadcaster ? broadcasterPeers.get(payload.fromId) : viewerPeer;
-          if (pc && payload.candidate) {
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
-            } catch {}
-          }
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            document.getElementById("rtcBadge").textContent = "Signal: Online";
-          }
-        });
+        };
+
+        await viewerPc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        const ans = await viewerPc.createAnswer();
+        await viewerPc.setLocalDescription(ans);
+        room.send({ type: "broadcast", event: "answer", payload: { from: MY_ID, to: senderId, sdp: ans } });
+      })
+      .on("broadcast", { event: "answer" }, async ({ payload }) => {
+        if (payload.to !== MY_ID || !isSender) return;
+        const pc = senderPeers.get(payload.from);
+        if (pc) await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      })
+      .on("broadcast", { event: "ice" }, async ({ payload }) => {
+        if (payload.to !== MY_ID || !payload.cand) return;
+        const pc = isSender ? senderPeers.get(payload.from) : viewerPc;
+        if (pc) await pc.addIceCandidate(new RTCIceCandidate(payload.cand)).catch(() => {});
+      })
+      .subscribe();
+
+    async function startCamera() {
+      stopCamera();
+      const facingMode = document.getElementById("camSide").value;
+      localStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+      isSender = true;
+
+      const v = document.getElementById("videoEl");
+      v.srcObject = localStream;
+      v.classList.remove("hidden");
+      document.getElementById("camMsg").textContent = "Camera live (0 viewers). Open Watch on PC and phone.";
     }
 
-    async function startCameraBroadcast() {
-      stopAllStreams();
-      initSignalingChannel();
-
-      const facingMode = document.getElementById("facingSelect").value;
-      try {
-        localCameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
-      } catch (err) {
-        document.getElementById("streamStatus").textContent = "Camera error: " + err.message;
-        return;
-      }
-
-      isBroadcaster = true;
-      const video = document.getElementById("liveVideo");
-      video.srcObject = localCameraStream;
-      video.muted = true;
-      video.classList.remove("hidden");
-      document.getElementById("videoPlaceholder").classList.add("hidden");
-      document.getElementById("rtcBadge").textContent = "Broadcasting (0 viewers)";
-      document.getElementById("streamStatus").textContent =
-        "Camera active. Open CamPanel on your PC and iPhone and click Watch Camera.";
-
-      signalChannel.send({
-        type: "broadcast",
-        event: "broadcaster-ready",
-        payload: { broadcasterId: MY_PEER_ID }
-      });
+    function watchCamera() {
+      isSender = false;
+      document.getElementById("camMsg").textContent = "Connecting to camera...";
+      room.send({ type: "broadcast", event: "join", payload: { from: MY_ID } });
     }
 
-    async function createOfferForViewer(viewerId) {
-      if (broadcasterPeers.has(viewerId)) {
-        broadcasterPeers.get(viewerId).close();
-        broadcasterPeers.delete(viewerId);
-      }
-
-      const pc = new RTCPeerConnection(ICE_CONFIG);
-      broadcasterPeers.set(viewerId, pc);
-      updateViewerCountBadge();
-
-      localCameraStream.getTracks().forEach((track) => {
-        pc.addTrack(track, localCameraStream);
-      });
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          signalChannel.send({
-            type: "broadcast",
-            event: "webrtc-ice",
-            payload: { fromId: MY_PEER_ID, targetId: viewerId, candidate: e.candidate }
-          });
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
-          pc.close();
-          broadcasterPeers.delete(viewerId);
-          updateViewerCountBadge();
-        }
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      signalChannel.send({
-        type: "broadcast",
-        event: "webrtc-offer",
-        payload: { fromId: MY_PEER_ID, targetId: viewerId, sdp: pc.localDescription }
-      });
+    function stopCamera() {
+      isSender = false;
+      senderPeers.forEach((pc) => pc.close());
+      senderPeers.clear();
+      if (viewerPc) { viewerPc.close(); viewerPc = null; }
+      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+      const v = document.getElementById("videoEl");
+      v.srcObject = null;
+      v.classList.add("hidden");
+      document.getElementById("camMsg").textContent = "Stopped";
     }
 
-    function updateViewerCountBadge() {
-      if (!isBroadcaster) return;
-      const count = broadcasterPeers.size;
-      document.getElementById("rtcBadge").textContent = `Broadcasting (${count} viewer${count === 1 ? "" : "s"})`;
-    }
-
-    async function connectAsViewer() {
-      if (isBroadcaster) {
-        stopAllStreams();
-      }
-      initSignalingChannel();
-      document.getElementById("rtcBadge").textContent = "Connecting to camera...";
-      document.getElementById("streamStatus").textContent = "Requesting live feed from camera phone...";
-      await requestStreamFromBroadcaster();
-    }
-
-    async function requestStreamFromBroadcaster() {
-      if (!signalChannel) return;
-      signalChannel.send({
-        type: "broadcast",
-        event: "viewer-join",
-        payload: { viewerId: MY_PEER_ID }
-      });
-    }
-
-    async function handleOfferAsViewer(broadcasterId, sdp) {
-      if (viewerPeer) {
-        viewerPeer.close();
-      }
-      activeBroadcasterId = broadcasterId;
-      const pc = new RTCPeerConnection(ICE_CONFIG);
-      viewerPeer = pc;
-
-      pc.ontrack = (event) => {
-        const video = document.getElementById("liveVideo");
-        if (video.srcObject !== event.streams[0]) {
-          video.srcObject = event.streams[0];
-        }
-        video.classList.remove("hidden");
-        document.getElementById("videoPlaceholder").classList.add("hidden");
-        document.getElementById("rtcBadge").textContent = "Watching Live";
-        document.getElementById("streamStatus").textContent = "Connected live! Other devices can also watch at the same time.";
-      };
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate && activeBroadcasterId) {
-          signalChannel.send({
-            type: "broadcast",
-            event: "webrtc-ice",
-            payload: { fromId: MY_PEER_ID, targetId: activeBroadcasterId, candidate: e.candidate }
-          });
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
-          document.getElementById("rtcBadge").textContent = "Disconnected";
-          document.getElementById("streamStatus").textContent = "Stream ended or disconnected. Click Watch Camera to reconnect.";
-        }
-      };
-
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-
-      signalChannel.send({
-        type: "broadcast",
-        event: "webrtc-answer",
-        payload: { fromId: MY_PEER_ID, targetId: broadcasterId, sdp: pc.localDescription }
-      });
-    }
-
-    function stopAllStreams() {
-      isBroadcaster = false;
-      activeBroadcasterId = null;
-
-      broadcasterPeers.forEach((pc) => pc.close());
-      broadcasterPeers.clear();
-
-      if (viewerPeer) {
-        viewerPeer.close();
-        viewerPeer = null;
-      }
-
-      if (localCameraStream) {
-        localCameraStream.getTracks().forEach((t) => t.stop());
-        localCameraStream = null;
-      }
-
-      const video = document.getElementById("liveVideo");
-      video.srcObject = null;
-      video.classList.add("hidden");
-      document.getElementById("videoPlaceholder").classList.remove("hidden");
-      document.getElementById("rtcBadge").textContent = "Stream: Stopped";
-    }
-
-    function toggleFullscreen() {
-      const box = document.getElementById("videoBox");
-      if (!document.fullscreenElement) {
-        box.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
-    }
-
-    pullCloudAccounts();
+    loadAccounts();
   </script>
 </body>
 </html>
