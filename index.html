@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CamPanel — Surveillance & Multi-Cam Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #0b0f17;
@@ -91,6 +92,7 @@
     }
     .badge.online { color: #86efac; border-color: #166534; background: rgba(21, 128, 61, 0.18); }
     .badge.offline { color: #94a3b8; }
+    .badge.bat-low { color: #fca5a5; border-color: #991b1b; background: rgba(185, 28, 28, 0.22); }
     .hidden { display: none !important; }
     .grid {
       display: grid;
@@ -225,6 +227,7 @@
             <strong>CamPanel Console</strong>
             <span id="activeUserBadge" class="badge">User: -</span>
             <span id="myDeviceBadge" class="badge">Detecting...</span>
+            <span id="myBatteryBadge" class="badge mono">Bat: --</span>
             <span id="clockBadge" class="badge mono">--:--:--</span>
           </div>
           <div class="row" style="margin-bottom:0;">
@@ -286,6 +289,7 @@
                   <th>Username</th>
                   <th>Status</th>
                   <th>Device</th>
+                  <th>Battery</th>
                   <th>Cameras (Live / Saved)</th>
                   <th>Last Seen</th>
                   <th>Actions</th>
@@ -379,6 +383,12 @@
   <canvas id="stampCanvas" class="hidden"></canvas>
 
   <script>
+    const SUPABASE_URL = "https://kdyucquakcjatpvdgzse.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_H1w41EDAiPkD3z35UrRD_Q_W61SbM5d";
+    const sb = (window.supabase && window.supabase.createClient)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     const ADMIN_HUB_ID = 'campanel_admin_hub_2026_v1';
     const USERS_STORAGE_KEY = 'campanel_users_v2';
     const BANNED_STORAGE_KEY = 'campanel_banned_v1';
@@ -412,6 +422,50 @@
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(map));
     }
 
+    async function fetchCloudAccount(uname) {
+      if (!sb || !uname) return null;
+      try {
+        const { data, error } = await sb
+          .from('campanel_accounts')
+          .select('username, pin, updated_at')
+          .eq('username', uname)
+          .maybeSingle();
+        if (error) return null;
+        return data || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function upsertCloudAccount(uname, pin) {
+      if (!sb || !uname || !pin) return false;
+      try {
+        const { error } = await sb
+          .from('campanel_accounts')
+          .upsert({
+            username: uname,
+            pin: pin,
+            updated_at: new Date().toISOString()
+          });
+        return !error;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function deleteCloudAccount(uname) {
+      if (!sb || !uname || uname === 'admin') return false;
+      try {
+        const { error } = await sb
+          .from('campanel_accounts')
+          .delete()
+          .eq('username', uname);
+        return !error;
+      } catch (_) {
+        return false;
+      }
+    }
+
     function getBannedList() {
       try {
         const list = JSON.parse(localStorage.getItem(BANNED_STORAGE_KEY) || '[]');
@@ -443,10 +497,47 @@
 
     const LOCAL_OS = detectDeviceOS();
     document.getElementById('myDeviceBadge').textContent = LOCAL_OS;
+    const myBatteryBadge = document.getElementById('myBatteryBadge');
     const clockBadge = document.getElementById('clockBadge');
     setInterval(() => {
       clockBadge.textContent = new Date().toLocaleTimeString(undefined, { hour12: false });
     }, 1000);
+
+    // Battery Status Watcher
+    let batteryLabel = 'N/A';
+    let batteryPct = null;
+    let batteryCharging = false;
+
+    function updateLocalBatteryBadge() {
+      if (!myBatteryBadge) return;
+      myBatteryBadge.textContent = `Bat: ${batteryLabel}`;
+      myBatteryBadge.classList.toggle('online', batteryCharging);
+      myBatteryBadge.classList.toggle('bat-low', !batteryCharging && typeof batteryPct === 'number' && batteryPct <= 20);
+    }
+
+    async function initBatteryWatcher() {
+      if (!('getBattery' in navigator)) {
+        batteryLabel = 'N/A';
+        updateLocalBatteryBadge();
+        return;
+      }
+      try {
+        const bat = await navigator.getBattery();
+        const refreshBattery = () => {
+          batteryPct = Math.round(bat.level * 100);
+          batteryCharging = Boolean(bat.charging);
+          batteryLabel = `${batteryPct}%${batteryCharging ? ' ⚡' : ''}`;
+          updateLocalBatteryBadge();
+          if (typeof broadcastMeta === 'function') broadcastMeta();
+        };
+        refreshBattery();
+        bat.addEventListener('levelchange', refreshBattery);
+        bat.addEventListener('chargingchange', refreshBattery);
+      } catch (_) {
+        batteryLabel = 'N/A';
+        updateLocalBatteryBadge();
+      }
+    }
 
     // DOM Elements
     const showSignInTab = document.getElementById('showSignInTab');
@@ -544,6 +635,8 @@
     let telemetryTimer = null;
     let activeUserHubConn = null;
     const livePresence = new Map();
+
+    initBatteryWatcher();
 
     function buildScopedPeerId(username, shortCamId) {
       const u = sanitizeUsername(username) || 'guest';
@@ -659,14 +752,15 @@
       renderAdminTable();
     };
 
-    changeAdminPinBtn.onclick = () => {
+    changeAdminPinBtn.onclick = async () => {
       const curPin = currentAdminPinInput.value.trim();
       const nextPin = newAdminPinInput.value.trim();
       const confPin = confirmAdminPinInput.value.trim();
       const users = getUsersMap();
-      const adminRec = users.admin || { pin: '2026', role: 'admin' };
+      const cloudAdmin = await fetchCloudAccount('admin');
+      const activeAdminPin = (cloudAdmin && cloudAdmin.pin) || (users.admin && users.admin.pin) || '2026';
 
-      if (curPin !== adminRec.pin) {
+      if (curPin !== activeAdminPin) {
         pinChangeMsg.textContent = 'Current Admin PIN is incorrect.';
         return;
       }
@@ -679,13 +773,16 @@
         return;
       }
 
-      adminRec.pin = nextPin;
-      users.admin = adminRec;
+      users.admin = { ...(users.admin || { role: 'admin', createdAt: Date.now() }), pin: nextPin, role: 'admin' };
       saveUsersMap(users);
+      const synced = await upsertCloudAccount('admin', nextPin);
+
       currentAdminPinInput.value = '';
       newAdminPinInput.value = '';
       confirmAdminPinInput.value = '';
-      pinChangeMsg.textContent = 'Admin PIN updated successfully.';
+      pinChangeMsg.textContent = synced
+        ? 'Admin PIN updated and synced to cloud.'
+        : 'Admin PIN updated locally (cloud sync pending).';
       addLog('Admin updated administrator PIN');
     };
 
@@ -706,7 +803,7 @@
       loginMsg.textContent = '';
     };
 
-    registerBtn.onclick = () => {
+    registerBtn.onclick = async () => {
       const uname = sanitizeUsername(regUserInput.value);
       const pin = regPinInput.value.trim();
       const confirm = regPinConfirm.value.trim();
@@ -732,21 +829,24 @@
         return;
       }
 
+      const cloudExisting = await fetchCloudAccount(uname);
       const users = getUsersMap();
-      if (users[uname]) {
-        loginMsg.textContent = 'Username already exists on this device. Sign in instead.';
+      if (cloudExisting || users[uname]) {
+        loginMsg.textContent = 'Username already exists. Sign in instead.';
         return;
       }
 
       users[uname] = { pin, role: 'friend', createdAt: Date.now() };
       saveUsersMap(users);
+      await upsertCloudAccount(uname, pin);
+
       regUserInput.value = '';
       regPinInput.value = '';
       regPinConfirm.value = '';
       enterConsole({ username: uname, role: 'friend' });
     };
 
-    function attemptLogin() {
+    async function attemptLogin() {
       const uname = sanitizeUsername(loginUserInput.value);
       const pin = loginPinInput.value.trim();
       if (!uname || !pin) {
@@ -757,12 +857,47 @@
         loginMsg.textContent = 'Access revoked by administrator.';
         return;
       }
-      const users = getUsersMap();
-      if (users[uname] && users[uname].pin === pin) {
-        loginMsg.textContent = '';
-        enterConsole({ username: uname, role: users[uname].role || 'friend' });
-      } else {
+
+      loginBtn.disabled = true;
+      loginMsg.textContent = 'Checking credentials...';
+
+      try {
+        const users = getUsersMap();
+        const cloudAcc = await fetchCloudAccount(uname);
+
+        if (cloudAcc) {
+          if (cloudAcc.pin === pin) {
+            const role = uname === 'admin' ? 'admin' : (users[uname]?.role || 'friend');
+            users[uname] = { ...(users[uname] || { createdAt: Date.now() }), pin, role };
+            saveUsersMap(users);
+            loginMsg.textContent = '';
+            enterConsole({ username: uname, role });
+            return;
+          }
+          loginMsg.textContent = 'Invalid username or passcode.';
+          return;
+        }
+
+        // First-time setup: seed default admin PIN into cloud if signing in with 2026
+        if (uname === 'admin' && pin === '2026') {
+          users.admin = { ...(users.admin || { createdAt: Date.now() }), pin: '2026', role: 'admin' };
+          saveUsersMap(users);
+          await upsertCloudAccount('admin', '2026');
+          loginMsg.textContent = '';
+          enterConsole({ username: 'admin', role: 'admin' });
+          return;
+        }
+
+        // Fallback to localStorage if offline / cloud unreachable
+        if (!sb && users[uname] && users[uname].pin === pin) {
+          loginMsg.textContent = '';
+          enterConsole({ username: uname, role: users[uname].role || 'friend' });
+          return;
+        }
+
         loginMsg.textContent = 'Invalid username or passcode.';
+      } finally {
+        loginBtn.disabled = false;
       }
     }
 
@@ -810,6 +945,7 @@
         const isSelf = uname === 'admin';
         const isOnline = isSelf || (pres && (Date.now() - pres.lastSeen < 25000));
         const osText = isSelf ? LOCAL_OS : (pres?.os || '—');
+        const batText = isSelf ? batteryLabel : (pres?.battery || '—');
         const liveCount = isSelf ? (peerHost ? 1 : 0) : (pres?.liveTransmitting ? 1 : 0);
         const savedCount = isSelf ? activeCams.size : (pres?.savedCount ?? 0);
         const lastSeenText = isSelf
@@ -821,6 +957,7 @@
           <td><strong>${uname}</strong> ${isSelf ? '<span class="badge">Admin</span>' : ''}</td>
           <td><span class="badge ${isOnline ? 'online' : 'offline'}">${isOnline ? 'Connected' : 'Offline'}</span></td>
           <td>${osText}</td>
+          <td class="mono">${batText}</td>
           <td class="mono">${liveCount} live / ${savedCount} in panel</td>
           <td class="mono muted">${lastSeenText}</td>
           <td>
@@ -833,11 +970,12 @@
       });
     }
 
-    function removeUserAccount(uname) {
+    async function removeUserAccount(uname) {
       if (!uname || uname === 'admin') return;
       const users = getUsersMap();
       delete users[uname];
       saveUsersMap(users);
+      await deleteCloudAccount(uname);
 
       const banned = getBannedList();
       banned.push(uname);
@@ -852,7 +990,7 @@
       addLog(`Admin removed account "${uname}"`);
     }
 
-    adminAddUserBtn.onclick = () => {
+    adminAddUserBtn.onclick = async () => {
       const uname = sanitizeUsername(adminNewUser.value);
       const pin = adminNewPin.value.trim();
       if (uname.length < 3 || pin.length < 4) {
@@ -865,6 +1003,8 @@
       const users = getUsersMap();
       users[uname] = { pin, role: uname === 'admin' ? 'admin' : 'friend', createdAt: Date.now() };
       saveUsersMap(users);
+      await upsertCloudAccount(uname, pin);
+
       adminNewUser.value = '';
       adminNewPin.value = '';
       renderAdminTable();
@@ -900,6 +1040,7 @@
           livePresence.set(uname, {
             online: true,
             os: msg.os || 'Device',
+            battery: msg.battery || 'N/A',
             liveTransmitting: Boolean(msg.liveTransmitting),
             savedCount: Number(msg.savedCount) || 0,
             lastSeen: Date.now(),
@@ -927,6 +1068,7 @@
           type: 'heartbeat',
           username: currentUser.username,
           os: LOCAL_OS,
+          battery: batteryLabel,
           liveTransmitting: Boolean(peerHost),
           savedCount: activeCams.size
         };
@@ -1061,6 +1203,9 @@
       const payload = {
         type: 'lenses',
         os: LOCAL_OS,
+        battery: batteryLabel,
+        batteryPct: batteryPct,
+        batteryCharging: batteryCharging,
         camId: activeHostShortId || camIdEl.value.trim(),
         quality: qualitySelect.value,
         qualityLabel: preset.label,
@@ -1097,7 +1242,7 @@
         }
         if (tempStream) tempStream.getTracks().forEach((t) => t.stop());
         broadcastMeta();
-        camStateEl.textContent = `Detected ${availableLenses.length} lens(es) on ${LOCAL_OS}.`;
+        camStateEl.textContent = `Detected ${availableLenses.length} lens(es) on ${LOCAL_OS} — Battery: ${batteryLabel}.`;
       } catch (err) {
         camStateEl.textContent = `Lens scan note: ${err.message}`;
       }
@@ -1213,7 +1358,8 @@
         stampCtx.restore();
 
         const ownerName = currentUser ? currentUser.username : 'user';
-        const labelText = formatDateTimeStamp(`${ownerName}/${activeHostShortId || camIdEl.value.trim()} (${LOCAL_OS}) [${preset.label}]`);
+        const batTag = batteryLabel !== 'N/A' ? ` | Bat ${batteryLabel}` : '';
+        const labelText = formatDateTimeStamp(`${ownerName}/${activeHostShortId || camIdEl.value.trim()} (${LOCAL_OS}${batTag}) [${preset.label}]`);
         previewStamp.textContent = labelText;
 
         stampCtx.fillStyle = 'rgba(8, 11, 18, 0.78)';
@@ -1289,11 +1435,11 @@
 
       peerHost = new Peer(fullScopedId);
 
-      peerHost.on('open', (peerId) => {
+      peerHost.on('open', () => {
         activeHostShortId = shortCandidate;
         idRetryCount = 0;
         const pLabel = getActivePreset().label;
-        camStateEl.textContent = `Private Stream Live (${currentUser.username}/${shortCandidate}) — ${pLabel}, ${mountAngleSelect.value}°`;
+        camStateEl.textContent = `Private Stream Live (${currentUser.username}/${shortCandidate}) — ${pLabel}, ${mountAngleSelect.value}°, Bat: ${batteryLabel}`;
         startCamBtn.disabled = true;
         stopCamBtn.disabled = false;
         blackoutBtn.disabled = false;
@@ -1314,6 +1460,9 @@
               conn.send({
                 type: 'lenses',
                 os: LOCAL_OS,
+                battery: batteryLabel,
+                batteryPct: batteryPct,
+                batteryCharging: batteryCharging,
                 camId: activeHostShortId,
                 quality: qualitySelect.value,
                 qualityLabel: preset.label,
@@ -1333,7 +1482,7 @@
               saveCamConfig();
               await openCameraTrack(lensSelect.value || '');
               const pLabel = getActivePreset().label;
-              camStateEl.textContent = `Private Stream Live (${currentUser.username}/${activeHostShortId}) — ${pLabel}, ${mountAngleSelect.value}°`;
+              camStateEl.textContent = `Private Stream Live (${currentUser.username}/${activeHostShortId}) — ${pLabel}, ${mountAngleSelect.value}°, Bat: ${batteryLabel}`;
               broadcastMeta();
             }
           }
@@ -1450,6 +1599,13 @@
       }
     }
 
+    function updateTileBatteryBadge(item, batStr, pct, charging) {
+      if (!item || !item.batBadge || typeof batStr !== 'string') return;
+      item.batBadge.textContent = `Bat: ${batStr}`;
+      item.batBadge.classList.toggle('online', Boolean(charging));
+      item.batBadge.classList.toggle('bat-low', !charging && typeof pct === 'number' && pct <= 20);
+    }
+
     function connectTilePeer(item) {
       if (item.isLocal || !currentUser || isFrozen) return;
       if (item.peer) item.peer.destroy();
@@ -1469,6 +1625,9 @@
         conn.on('data', (msg) => {
           if (!msg) return;
           if (msg.os && item.osBadge) item.osBadge.textContent = msg.os;
+          if (typeof msg.battery === 'string') {
+            updateTileBatteryBadge(item, msg.battery, msg.batteryPct, msg.batteryCharging);
+          }
           if (msg.quality && QUALITY_PRESETS[msg.quality]) {
             item.quality = msg.quality;
             if (item.qualSel) item.qualSel.value = msg.quality;
@@ -1517,6 +1676,7 @@
           <div>
             <strong>${id}</strong>
             <span class="badge" data-os>${isLocal ? LOCAL_OS : 'Unknown'}</span>
+            <span class="badge mono" data-bat>Bat: ${isLocal ? batteryLabel : '--'}</span>
           </div>
           <span class="muted mono" data-st>${isLocal ? 'Local' : 'Connecting...'}</span>
         </div>
@@ -1547,6 +1707,7 @@
       const videoEl = tile.querySelector('video');
       const tsEl = tile.querySelector('[data-ts]');
       const osBadge = tile.querySelector('[data-os]');
+      const batBadge = tile.querySelector('[data-bat]');
       const stEl = tile.querySelector('[data-st]');
       const rotBtn = tile.querySelector('[data-rot]');
       const nvBtn = tile.querySelector('[data-nv]');
@@ -1557,13 +1718,17 @@
       const remBtn = tile.querySelector('[data-x]');
 
       const item = {
-        id, pin, isLocal, tile, videoEl, tsEl, osBadge, stEl, rotBtn, qualSel, remoteLensSel, recBtn,
+        id, pin, isLocal, tile, videoEl, tsEl, osBadge, batBadge, stEl, rotBtn, qualSel, remoteLensSel, recBtn,
         peer: null, conn: null, stream: null, rec: null, chunks: [],
         prev: null, lastAlert: 0, nvOn: false, rotDeg: initialRot, userRotated: initialRot !== 0,
         quality: initialQuality, localFacing: 'environment'
       };
       activeCams.set(id, item);
-      if (!isLocal) saveCamList();
+      if (isLocal) {
+        updateTileBatteryBadge(item, batteryLabel, batteryPct, batteryCharging);
+      } else {
+        saveCamList();
+      }
       applyTileRotation(item, initialRot);
 
       rotBtn.onclick = () => {
@@ -1637,6 +1802,9 @@
       for (const item of activeCams.values()) {
         if (item.tsEl) {
           item.tsEl.textContent = formatDateTimeStamp(item.id);
+        }
+        if (item.isLocal) {
+          updateTileBatteryBadge(item, batteryLabel, batteryPct, batteryCharging);
         }
       }
     }, 1000);
