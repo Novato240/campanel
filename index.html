@@ -12,20 +12,24 @@
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   body{padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
-  .wrap{max-width:960px;margin:0 auto;padding:16px 0 40px}
+  .wrap{max-width:1500px;margin:0 auto;padding:16px 0 40px}
   h1{font-size:20px;margin:0}
   h2{font-size:16px;margin:0 0 12px}
   header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
   .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   input,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;min-width:0}
-  input{flex:1 1 140px}
+  input[type=text],input[type=password],input:not([type]){flex:1 1 140px}
+  input[type=range]{padding:0;flex:1 1 120px;accent-color:var(--accent)}
+  input[type=checkbox]{accent-color:var(--accent)}
   button{background:var(--accent);color:#04121f;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
   button.sec{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+  button.sec.on{background:var(--accent);color:#04121f;border-color:var(--accent)}
   button.danger{background:var(--bad);color:#2a0606}
+  button.sm,select.sm{padding:6px 10px;font-size:13px}
   button:disabled{opacity:.45;cursor:not-allowed}
   .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
   .tabs button{background:var(--panel);color:var(--muted);border:1px solid var(--line)}
@@ -33,10 +37,8 @@
   .hidden{display:none!important}
   .msg{font-size:13px;margin-top:8px;min-height:18px;color:var(--muted)}
   .msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
-  video{width:100%;max-height:70vh;background:#000;border-radius:10px;display:block}
-  .stage{position:relative}
-  .stage:fullscreen{background:#000;display:flex;align-items:center}
-  .stage:fullscreen video{max-height:100vh;height:100%;object-fit:contain}
+  video{width:100%;background:#000;display:block}
+  #localVideo{border-radius:10px;max-height:60vh}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
   th{color:var(--muted);font-weight:500}
@@ -45,6 +47,30 @@
   .login{max-width:380px;margin:12vh auto 0}
   .login .row{margin-top:10px}
   code{background:var(--panel2);padding:1px 6px;border-radius:4px;font-size:12.5px}
+
+  /* ---- camera wall ---- */
+  .wall{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));margin-bottom:16px}
+  .wall:fullscreen{background:#000;padding:10px;overflow:auto;align-content:start}
+  .wall:empty::before{content:"No cameras on the wall yet. Start a camera on another device, then add it above.";color:var(--muted);padding:24px;border:1px dashed var(--line);border-radius:12px;grid-column:1/-1;text-align:center}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .tile.alert{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+  .thead{display:flex;align-items:center;gap:8px;padding:8px 10px}
+  .thead b{font-size:14px}
+  .vwrap{position:relative;background:#000;overflow:hidden;aspect-ratio:16/9}
+  .vwrap video{height:100%;object-fit:contain;transform-origin:center center}
+  .vwrap:fullscreen{aspect-ratio:auto}
+  .rec,.mot{position:absolute;top:8px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;color:#fff}
+  .rec{left:8px;background:#c62828}
+  .mot{right:8px;background:var(--bad)}
+  .offl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:var(--muted);background:#000a}
+  .tbar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px}
+  .tctl{padding:4px 10px 12px;border-top:1px solid var(--line);display:grid;gap:8px}
+  .crow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .crow>span.lab{width:84px;color:var(--muted);font-size:12.5px;flex:none}
+  .mlist{display:flex;gap:10px;flex-wrap:wrap}
+  .mitem{width:170px;font-size:12px;color:var(--muted)}
+  .mitem img{width:100%;border-radius:8px;display:block;margin-bottom:4px}
+  .mitem a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -93,46 +119,62 @@
 
     <div class="tabs">
       <button data-tab="camera" class="on">📷 Camera</button>
-      <button data-tab="viewer">📺 Viewer</button>
+      <button data-tab="viewer">📺 Camera wall</button>
       <button data-tab="admin" id="tabAdmin" class="hidden">Admin</button>
     </div>
 
-    <!-- LIVE -->
+    <!-- CAMERA -->
     <section id="tab-camera">
       <div class="card">
         <h2>Camera phone (broadcast)</h2>
-        <p class="muted" style="margin-top:0">Use this tab on the device that films. Any number of devices can watch it at the same time from the Viewer tab.</p>
+        <p class="muted" style="margin-top:0">Use this tab on every device that films. Give each camera a name, start it, then add it to the wall from the Camera wall tab. Keep this screen on; the app asks the phone not to sleep.</p>
         <div class="row">
+          <input id="camName" placeholder="Camera name (e.g. Front door)" maxlength="40">
+        </div>
+        <div class="row" style="margin-top:8px">
           <select id="camFacing">
             <option value="user">Front camera</option>
             <option value="environment">Back camera</option>
           </select>
-          <button id="btnStart">Start stream</button>
-          <button id="btnStopCast" class="danger hidden">Stop stream</button>
+          <select id="camQuality">
+            <option value="low">Low quality</option>
+            <option value="medium" selected>Medium quality</option>
+            <option value="high">High quality</option>
+          </select>
+          <button id="btnStart">Start camera</button>
+          <button id="btnStopCast" class="danger hidden">Stop camera</button>
         </div>
         <div class="msg" id="castMsg"></div>
-        <div class="muted">Viewers connected: <b id="viewerCount">0</b></div>
-        <div class="stage" id="stageLocal" style="margin-top:10px">
-          <video id="localVideo" autoplay playsinline muted class="hidden"></video>
-        </div>
+        <div class="muted">Viewers connected: <b id="viewerCount">0</b> · <span id="camInfo"></span></div>
+        <div style="margin-top:10px"><video id="localVideo" autoplay playsinline muted class="hidden"></video></div>
       </div>
-
     </section>
 
-    <!-- VIEWER -->
+    <!-- CAMERA WALL -->
     <section id="tab-viewer" class="hidden">
       <div class="card">
-        <h2>Viewer device</h2>
-        <p class="muted" style="margin-top:0">Open this tab on every device that should watch (PC, iPhone, tablet…). They can all view the same camera simultaneously.</p>
         <div class="row">
-          <button id="btnWatch">Watch stream</button>
-          <button id="btnStopWatch" class="sec hidden">Stop watching</button>
-          <button id="btnFull" class="sec hidden">Fullscreen</button>
+          <h2 style="margin:0">Camera wall</h2>
+          <select id="addCamSel"><option value="">Add camera…</option></select>
+          <button id="btnAddCam" class="sec">Add</button>
+          <button id="btnAddAll" class="sec">Add all online</button>
+          <select id="gridCols">
+            <option value="0">Auto grid</option>
+            <option value="1">1 column</option>
+            <option value="2">2 columns</option>
+            <option value="3">3 columns</option>
+            <option value="4">4 columns</option>
+          </select>
+          <button id="btnSnapAll" class="sec">📸 Screenshot all</button>
+          <button id="btnRecAll" class="sec">⏺ Record all</button>
+          <button id="btnWallFull" class="sec">⛶ Fullscreen wall</button>
         </div>
-        <div class="msg" id="watchMsg"></div>
-        <div class="stage" id="stageRemote" style="margin-top:10px">
-          <video id="remoteVideo" autoplay playsinline class="hidden"></video>
-        </div>
+        <div id="wallMsg" class="msg">Cameras appear in the list once they are started on their device. Motion detection and recording run in this browser, so keep this tab open.</div>
+      </div>
+      <div id="wall" class="wall"></div>
+      <div class="card">
+        <h2>Motion events</h2>
+        <div id="motionList" class="mlist"><span class="muted">None yet. Turn on “Motion” on a camera tile.</span></div>
       </div>
     </section>
 
@@ -186,13 +228,21 @@
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun.cloudflare.com:3478" }
   ];
+  const QUALITY = {
+    low:    { w: 640,  h: 360,  fps: 15, br: 400000 },
+    medium: { w: 1280, h: 720,  fps: 24, br: 1500000 },
+    high:   { w: 1920, h: 1080, fps: 30, br: 3500000 }
+  };
 
   const LS = {
     accounts: "campanel_accounts",
     pending: "campanel_pending",
     key: "campanel_anon_key",
     session: "campanel_session_id",
-    user: "campanel_user"
+    user: "campanel_user",
+    tab: "campanel_tab",
+    camId: "campanel_cam_id",
+    camName: "campanel_cam_name"
   };
 
   /* ============ HELPERS ============ */
@@ -200,11 +250,30 @@
   const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  const setMsg = (el, text, cls) => { el.textContent = text || ""; el.className = "msg" + (cls ? " " + cls : ""); };
+  const setMsg = (e, text, cls) => { e.textContent = text || ""; e.className = "msg" + (cls ? " " + cls : ""); };
   const ago = iso => {
     const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
     return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago";
   };
+  const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const safe = s => String(s || "camera").replace(/[^a-z0-9_-]+/gi, "_").slice(0, 40);
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    kids.flat().forEach(c => { if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); });
+    return e;
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: filename });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  }
   const deviceLabel = (() => {
     const ua = navigator.userAgent;
     const kind = /iPhone|iPad|iPod/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : "PC";
@@ -216,6 +285,24 @@
     if (!id) { id = rid(); try { localStorage.setItem(LS.session, id); } catch {} }
     return id;
   })();
+  const camId = (() => {
+    let id = localStorage.getItem(LS.camId);
+    if (!id) { id = "cam_" + rid(); try { localStorage.setItem(LS.camId, id); } catch {} }
+    return id;
+  })();
+
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      }
+    } catch {}
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && (localStream || tiles.size)) keepAwake();
+  });
 
   /* ============ SUPABASE CLIENT ============ */
   let sb = null;
@@ -229,7 +316,7 @@
     if (!key || !window.supabase) return false;
     sb = window.supabase.createClient(SUPABASE_URL, key, {
       auth: { persistSession: false, autoRefreshToken: false },
-      realtime: { params: { eventsPerSecond: 20 } }
+      realtime: { params: { eventsPerSecond: 30 } }
     });
     return true;
   }
@@ -287,7 +374,6 @@
   }
 
   async function syncAccounts() {
-    // Pull cloud -> local (cloud wins), push pending/local-only -> cloud.
     if (!sb) return false;
     const { data, error } = await sb.from("campanel_accounts").select("username,pin");
     if (error) { cloudOK = false; setCloud("bad", "cloud error: " + describeError(error)); return false; }
@@ -296,7 +382,6 @@
     const cloud = {};
     (data || []).forEach(r => { cloud[r.username] = r.pin; });
     const pend = new Set(pendingList());
-    // push local-only or pending
     for (const [u, p] of Object.entries(local)) {
       if (pend.has(u) || !(u in cloud)) {
         const { error: e2 } = await cloudUpsert(u, p);
@@ -319,7 +404,6 @@
           if (data.pin === pin) { const a = localAccounts(); a[username] = pin; saveLocalAccounts(a); return { ok: true }; }
           return { ok: false, reason: "Wrong PIN." };
         }
-        // not in cloud: fall back to local and push it up if it matches
         const a = localAccounts();
         if (a[username] !== undefined && a[username] === pin) { cloudUpsert(username, pin); return { ok: true }; }
         return { ok: false, reason: "Unknown account or wrong PIN." };
@@ -374,7 +458,6 @@
     if (!u || !p) return setMsg($("loginMsg"), "Choose a username and PIN.", "err");
     if (/\s/.test(u)) return setMsg($("loginMsg"), "Username cannot contain spaces.", "err");
     setMsg($("loginMsg"), "Creating account…");
-    // check for existing (cloud first)
     let exists = u in localAccounts();
     if (sb) {
       const { data, error } = await sb.from("campanel_accounts").select("username").eq("username", u).maybeSingle();
@@ -393,18 +476,21 @@
     $("appView").classList.remove("hidden");
     $("whoami").textContent = user;
     $("devLabel").textContent = deviceLabel;
+    $("camName").value = localStorage.getItem(LS.camName) || deviceLabel;
     $("tabAdmin").classList.toggle("hidden", user !== "admin");
-    switchTab(localStorage.getItem("campanel_tab") || "camera");
+    switchTab(localStorage.getItem(LS.tab) || "camera");
     setMsg($("loginMsg"), "");
     $("lPin").value = "";
     await syncAccounts();
     startHeartbeat();
     openSignalChannel();
+    loadWall();
     if (user === "admin") refreshAdmin();
   }
 
   async function logout() {
-    stopCast(true); stopWatch(true);
+    stopCast(true);
+    removeAllTiles();
     stopHeartbeat();
     if (sb && currentUser) { try { await sb.from("campanel_sessions").delete().eq("session_id", sessionId); } catch {} }
     closeSignalChannel();
@@ -417,7 +503,7 @@
 
   function switchTab(name) {
     if (!["camera", "viewer", "admin"].includes(name) || (name === "admin" && currentUser !== "admin")) name = "camera";
-    try { localStorage.setItem("campanel_tab", name); } catch {}
+    try { localStorage.setItem(LS.tab, name); } catch {}
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
     $("tab-camera").classList.toggle("hidden", name !== "camera");
     $("tab-viewer").classList.toggle("hidden", name !== "viewer");
@@ -462,7 +548,7 @@
       const c3 = document.createElement("td"); c3.textContent = pend.has(u) ? "pending" : (cloudOK ? "synced" : "local");
       const c4 = document.createElement("td");
       if (u !== "admin") {
-        const b = document.createElement("button"); b.className = "danger"; b.textContent = "Delete";
+        const b = document.createElement("button"); b.className = "danger sm"; b.textContent = "Delete";
         b.onclick = async () => {
           if (!confirm("Delete account '" + u + "'?")) return;
           await deleteAccount(u); logEvent("Account deleted: " + u); renderAccounts();
@@ -484,22 +570,28 @@
     renderAccounts();
   }
 
-  /* ============ LIVE STREAMING (WebRTC over Supabase Broadcast) ============ */
+  /* ============ SIGNALING (Supabase Realtime Broadcast + Presence) ============ */
   let channel = null, channelReady = false;
   const myId = rid();
 
   function openSignalChannel() {
     closeSignalChannel();
     if (!sb) return;
-    channel = sb.channel(LIVE_CHANNEL, { config: { broadcast: { self: false, ack: false } } });
+    channel = sb.channel(LIVE_CHANNEL, { config: { broadcast: { self: false, ack: false }, presence: { key: myId } } });
     channel
-      .on("broadcast", { event: "viewer-join" },     ({ payload }) => onViewerJoin(payload))
+      .on("presence", { event: "sync" }, onPresence)
+      .on("broadcast", { event: "viewer-join" },       ({ payload }) => onViewerJoin(payload))
       .on("broadcast", { event: "broadcaster-ready" }, ({ payload }) => onBroadcasterReady(payload))
-      .on("broadcast", { event: "broadcaster-stop" }, ({ payload }) => onBroadcasterStop(payload))
-      .on("broadcast", { event: "webrtc-offer" },    ({ payload }) => onOffer(payload))
-      .on("broadcast", { event: "webrtc-answer" },   ({ payload }) => onAnswer(payload))
-      .on("broadcast", { event: "webrtc-ice" },      ({ payload }) => onIce(payload))
-      .subscribe(status => { channelReady = status === "SUBSCRIBED"; });
+      .on("broadcast", { event: "broadcaster-stop" },  ({ payload }) => onBroadcasterStop(payload))
+      .on("broadcast", { event: "webrtc-offer" },      ({ payload }) => onOffer(payload))
+      .on("broadcast", { event: "webrtc-answer" },     ({ payload }) => onAnswer(payload))
+      .on("broadcast", { event: "webrtc-ice" },        ({ payload }) => onIce(payload))
+      .on("broadcast", { event: "camera-control" },    ({ payload }) => onControl(payload))
+      .on("broadcast", { event: "camera-state" },      ({ payload }) => onCameraState(payload))
+      .subscribe(status => {
+        channelReady = status === "SUBSCRIBED";
+        if (channelReady) { if (localStream) trackPresence(); onPresence(); }
+      });
   }
   function closeSignalChannel() {
     if (channel && sb) { try { sb.removeChannel(channel); } catch {} }
@@ -510,70 +602,167 @@
     channel.send({ type: "broadcast", event, payload: { ...payload, from: myId } });
     return true;
   }
+  function trackPresence() {
+    if (!channel || !channelReady) return;
+    try { channel.track({ role: "camera", camId, name: camName(), peerId: myId, owner: currentUser }); } catch {}
+  }
+  function onlineCameras() {
+    if (!channel) return [];
+    const m = new Map();
+    Object.values(channel.presenceState()).flat().forEach(p => {
+      if (p && p.role === "camera" && p.camId && p.peerId !== myId) m.set(p.camId, p);
+    });
+    return [...m.values()];
+  }
 
-  /* ---- Broadcaster: one RTCPeerConnection per viewer ---- */
+  /* ============ CAMERA DEVICE (broadcast side) ============ */
   let localStream = null;
-  const peers = new Map();            // viewerId -> RTCPeerConnection
-  const castIceQueue = new Map();     // viewerId -> candidates received before answer
+  const peers = new Map();           // viewer peerId -> RTCPeerConnection
+  const castIce = new Map();         // viewer peerId -> candidates received before the answer
+  const camPrefs = { facing: "user", deviceId: null, quality: "medium" };
+  const camName = () => ($("camName").value.trim() || deviceLabel).slice(0, 40);
 
-  function updateViewerCount() { $("viewerCount").textContent = String(peers.size); }
+  function videoConstraints() {
+    const q = QUALITY[camPrefs.quality];
+    const v = { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps } };
+    if (camPrefs.deviceId) v.deviceId = { exact: camPrefs.deviceId };
+    else v.facingMode = { ideal: camPrefs.facing };
+    return v;
+  }
+  const acquire = () => navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false });
+
+  function applyBitrate(pc) {
+    const br = QUALITY[camPrefs.quality].br;
+    pc.getSenders().forEach(s => {
+      if (!s.track || s.track.kind !== "video") return;
+      try {
+        const p = s.getParameters();
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = br;
+        s.setParameters(p).catch(() => {});
+      } catch {}
+    });
+  }
+
+  // Swap the camera track (facing / lens / quality change) without dropping viewers.
+  async function reacquire() {
+    const old = localStream;
+    if (old) old.getTracks().forEach(t => t.stop());     // mobile browsers often need the old camera released first
+    let ns;
+    try { ns = await acquire(); }
+    catch (e) {
+      camPrefs.deviceId = null;
+      try { ns = await acquire(); } catch { ns = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    }
+    const nt = ns.getVideoTracks()[0];
+    peers.forEach(pc => {
+      const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
+      if (s) s.replaceTrack(nt).catch(() => {});
+    });
+    localStream = ns;
+    $("localVideo").srcObject = ns;
+    peers.forEach(applyBitrate);
+    updateCamInfo();
+  }
+
+  const isUltrawide = l => /ultra.?wide|0[.,]5\s?x/i.test(l.label || "");
+
+  async function listLenses() {
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      return devs.filter(d => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || ("Lens " + (i + 1)) }));
+    } catch { return []; }
+  }
+
+  async function buildState(notice) {
+    const track = localStream && localStream.getVideoTracks()[0];
+    const s = track ? track.getSettings() : {};
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    const lenses = await listLenses();
+    const zoom = caps.zoom
+      ? { supported: true, min: caps.zoom.min, max: caps.zoom.max, step: caps.zoom.step || 0.1, value: s.zoom || caps.zoom.min }
+      : { supported: false };
+    return {
+      camId, name: camName(),
+      facing: s.facingMode || camPrefs.facing,
+      deviceId: s.deviceId || camPrefs.deviceId,
+      lenses, zoom,
+      quality: camPrefs.quality,
+      res: s.width && s.height ? s.width + "×" + s.height : "",
+      fps: s.frameRate ? Math.round(s.frameRate) : null,
+      ultrawide: lenses.some(isUltrawide) || !!(caps.zoom && caps.zoom.min <= 0.6),
+      notice: notice || ""
+    };
+  }
+
+  async function broadcastState(notice, to) {
+    if (!localStream) return;
+    send("camera-state", { to: to || "*", state: await buildState(notice) });
+  }
+
+  function updateCamInfo() {
+    const t = localStream && localStream.getVideoTracks()[0];
+    const s = t ? t.getSettings() : {};
+    $("camInfo").textContent = s.width ? s.width + "×" + s.height + (s.frameRate ? " @ " + Math.round(s.frameRate) + " fps" : "") : "";
+    if (s.facingMode && ["user", "environment"].includes(s.facingMode)) $("camFacing").value = s.facingMode;
+    $("camQuality").value = camPrefs.quality;
+  }
 
   async function startCast() {
     if (!sb || !channelReady) return setMsg($("castMsg"), "Cloud signaling not ready. Check the cloud badge / anon key.", "err");
     if (!navigator.mediaDevices?.getUserMedia) return setMsg($("castMsg"), "Camera not available (needs HTTPS and a supported browser).", "err");
-    if (watching) stopWatch(true);
-    try {
-      localStream = await getCamera($("camFacing").value);
-    } catch (e) {
-      return setMsg($("castMsg"), "Camera error: " + (e.message || e.name), "err");
-    }
+    try { localStorage.setItem(LS.camName, camName()); } catch {}
+    camPrefs.facing = $("camFacing").value;
+    camPrefs.quality = $("camQuality").value;
+    camPrefs.deviceId = null;
+    try { localStream = await acquire(); }
+    catch (e) { return setMsg($("castMsg"), "Camera error: " + (e.message || e.name), "err"); }
     const v = $("localVideo");
     v.srcObject = localStream; v.classList.remove("hidden");
     $("btnStart").classList.add("hidden"); $("btnStopCast").classList.remove("hidden");
-    setMsg($("castMsg"), "Streaming. Open CamPanel on another device and press Watch.", "ok");
-    send("broadcaster-ready", {});
-    logEvent("Camera stream started");
+    setMsg($("castMsg"), "Camera is live. Add it to the wall from the Camera wall tab on any device.", "ok");
+    keepAwake();
+    trackPresence();
+    send("broadcaster-ready", { camId, peerId: myId });
+    updateCamInfo();
+    logEvent("Camera started: " + camName());
   }
 
-  function getCamera(facing) {
-    return navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false
-    });
-  }
-
-  async function switchCamera() {
-    if (!localStream) return;
-    try {
-      const ns = await getCamera($("camFacing").value);
-      const nt = ns.getVideoTracks()[0];
-      peers.forEach(pc => {
-        const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
-        if (s) s.replaceTrack(nt);
-      });
+  function stopCast(silent) {
+    if (localStream) {
+      send("broadcaster-stop", { camId });
+      try { channel && channel.untrack(); } catch {}
       localStream.getTracks().forEach(t => t.stop());
-      localStream = ns;
-      $("localVideo").srcObject = ns;
-    } catch (e) { setMsg($("castMsg"), "Could not switch camera: " + (e.message || e.name), "err"); }
+      localStream = null;
+    }
+    peers.forEach(pc => { try { pc.close(); } catch {} });
+    peers.clear(); castIce.clear(); $("viewerCount").textContent = "0";
+    const v = $("localVideo"); v.srcObject = null; v.classList.add("hidden");
+    $("btnStopCast").classList.add("hidden"); $("btnStart").classList.remove("hidden");
+    $("camInfo").textContent = "";
+    if (!silent) { setMsg($("castMsg"), "Camera stopped."); logEvent("Camera stopped: " + camName()); }
   }
 
   async function onViewerJoin(p) {
-    if (!localStream || !p || !p.from) return;
+    if (!localStream || !p || p.to !== myId || !p.from) return;
     const vid = p.from;
     if (peers.has(vid)) { try { peers.get(vid).close(); } catch {} peers.delete(vid); }
+    castIce.delete(vid);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    peers.set(vid, pc); updateViewerCount();
+    peers.set(vid, pc); $("viewerCount").textContent = String(peers.size);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: vid, candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
-        if (pc.connectionState !== "disconnected") { try { pc.close(); } catch {} if (peers.get(vid) === pc) peers.delete(vid); updateViewerCount(); }
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        try { pc.close(); } catch {}
+        if (peers.get(vid) === pc) { peers.delete(vid); $("viewerCount").textContent = String(peers.size); }
       }
     };
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      send("webrtc-offer", { to: vid, sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: offer.type, sdp: offer.sdp } });
+      send("webrtc-offer", { to: vid, camId, sdp: { type: offer.type, sdp: offer.sdp } });
+      broadcastState("", vid);
     } catch (e) { console.warn("offer failed", e); }
   }
 
@@ -583,111 +772,456 @@
     if (!pc) return;
     try {
       await pc.setRemoteDescription(p.sdp);
-      (castIceQueue.get(p.from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
-      castIceQueue.delete(p.from);
+      applyBitrate(pc);
+      (castIce.get(p.from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
+      castIce.delete(p.from);
     } catch (e) { console.warn("answer failed", e); }
   }
 
-  function stopCast(silent) {
-    if (localStream) {
-      send("broadcaster-stop", {});
-      localStream.getTracks().forEach(t => t.stop());
-      localStream = null;
-    }
-    peers.forEach(pc => { try { pc.close(); } catch {} });
-    peers.clear(); castIceQueue.clear(); updateViewerCount();
-    const v = $("localVideo"); v.srcObject = null; v.classList.add("hidden");
-    $("btnStopCast").classList.add("hidden"); $("btnStart").classList.remove("hidden");
-    if (!silent) { setMsg($("castMsg"), "Stream stopped."); logEvent("Camera stream stopped"); }
+  // Remote control commands sent from the viewer wall
+  async function onControl(p) {
+    if (!localStream || !p || p.to !== myId) return;
+    let notice = "";
+    try {
+      switch (p.cmd) {
+        case "facing":  camPrefs.facing = p.value === "environment" ? "environment" : "user"; camPrefs.deviceId = null; await reacquire(); break;
+        case "device":  camPrefs.deviceId = p.value || null; await reacquire(); break;
+        case "zoom":    notice = await applyZoom(Number(p.value)); break;
+        case "quality": notice = await setQuality(p.value); break;
+        case "ultrawide": notice = await goUltrawide(); break;
+        default: break;
+      }
+    } catch (e) { notice = "Failed: " + (e.message || e.name); }
+    updateCamInfo();
+    broadcastState(notice);
   }
 
-  /* ---- Viewer ---- */
-  let watching = false, viewerPc = null, viewerIce = [], joinTimer = null, remoteSet = false;
-
-  function startWatch() {
-    if (!sb || !channelReady) return setMsg($("watchMsg"), "Cloud signaling not ready. Check the cloud badge / anon key.", "err");
-    if (localStream) return setMsg($("watchMsg"), "This device is broadcasting. Stop the stream before watching.", "err");
-    watching = true;
-    $("btnWatch").classList.add("hidden"); $("btnStopWatch").classList.remove("hidden");
-    setMsg($("watchMsg"), "Looking for a live camera…");
-    sendJoin();
-    joinTimer = setInterval(() => { if (watching && !remoteSet) sendJoin(); }, 5000);
-  }
-  function sendJoin() { send("viewer-join", {}); }
-
-  function onBroadcasterReady() { if (watching && !remoteSet) sendJoin(); }
-
-  function onBroadcasterStop() {
-    if (!watching) return;
-    resetViewerPc();
-    setMsg($("watchMsg"), "Broadcaster stopped. Waiting for the stream to start again…");
-    $("remoteVideo").classList.add("hidden");
-    $("btnFull").classList.add("hidden");
+  async function applyZoom(v) {
+    const t = localStream.getVideoTracks()[0];
+    const caps = t.getCapabilities ? t.getCapabilities() : {};
+    if (!caps.zoom) return "Hardware zoom not supported here (viewer uses digital zoom).";
+    await t.applyConstraints({ advanced: [{ zoom: Math.min(caps.zoom.max, Math.max(caps.zoom.min, v)) }] });
+    return "";
   }
 
-  function resetViewerPc() {
-    if (viewerPc) { try { viewerPc.close(); } catch {} }
-    viewerPc = null; viewerIce = []; remoteSet = false;
-    $("remoteVideo").srcObject = null;
+  async function setQuality(q) {
+    if (!QUALITY[q]) return "";
+    camPrefs.quality = q;
+    const t = localStream.getVideoTracks()[0], Q = QUALITY[q];
+    try { await t.applyConstraints({ width: { ideal: Q.w }, height: { ideal: Q.h }, frameRate: { ideal: Q.fps } }); }
+    catch { await reacquire(); }
+    peers.forEach(applyBitrate);
+    return "";
   }
+
+  async function goUltrawide() {
+    const lenses = await listLenses();
+    const uw = lenses.find(isUltrawide);
+    if (uw) { camPrefs.deviceId = uw.id; await reacquire(); return ""; }
+    const t = localStream.getVideoTracks()[0];
+    const caps = t.getCapabilities ? t.getCapabilities() : {};
+    if (caps.zoom && caps.zoom.min <= 0.6) { await t.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }); return ""; }
+    return "No ultrawide lens is exposed by this browser. Try the Lens list.";
+  }
+
+  /* ============ VIEWER WALL ============ */
+  const tiles = new Map();     // camId -> tile object
+  const motionEvents = [];
+
+  function wallKey() { return "campanel_wall_" + currentUser; }
+  function saveWall() { jset(wallKey(), [...tiles.values()].map(T => ({ camId: T.camId, name: T.name }))); }
+  function loadWall() {
+    removeAllTiles();
+    jget(wallKey(), []).forEach(w => addTile(w.camId, w.name, false));
+    $("gridCols").value = localStorage.getItem("campanel_cols") || "0";
+    applyCols();
+    onPresence();
+  }
+  function applyCols() {
+    const n = +$("gridCols").value;
+    $("wall").style.gridTemplateColumns = n ? "repeat(" + n + ", 1fr)" : "";
+    try { localStorage.setItem("campanel_cols", String(n)); } catch {}
+  }
+  let wallNoteTimer = null;
+  function wallNote(text, cls) {
+    setMsg($("wallMsg"), text, cls);
+    clearTimeout(wallNoteTimer);
+    wallNoteTimer = setTimeout(() => setMsg($("wallMsg"), ""), 5000);
+  }
+
+  function addTile(id, name, save = true) {
+    if (!id || tiles.has(id)) return;
+    const T = {
+      camId: id, name: name || "Camera", owner: "", peerId: null, online: false, live: false,
+      pc: null, ice: [], remoteSet: false, stream: null, lastJoin: 0, state: null, digital: true, zTimer: null,
+      rec: null,
+      motion: { on: false, sens: 60, autoRec: false, prev: null, timer: null, hits: 0, last: 0, ctx: null, badgeTimer: null }
+    };
+    tiles.set(id, T);
+    buildTile(T);
+    $("wall").appendChild(T.el.root);
+    renderTileHead(T);
+    if (save) saveWall();
+    keepAwake();
+    refreshAddSelect();
+    connectTile(T);
+  }
+
+  function removeTile(id) {
+    const T = tiles.get(id);
+    if (!T) return;
+    stopRecord(T);
+    stopMotion(T);
+    resetTilePc(T);
+    T.el.root.remove();
+    tiles.delete(id);
+    saveWall();
+    refreshAddSelect();
+  }
+  function removeAllTiles() { [...tiles.keys()].forEach(removeTile); }
+
+  function crow(label, ...kids) { return el("div", { class: "crow" }, el("span", { class: "lab", text: label }), ...kids); }
+
+  function buildTile(T) {
+    const dot = el("span", { class: "dot" });
+    const nameB = el("b", { text: T.name });
+    const stat = el("span", { class: "muted" });
+    const head = el("div", { class: "thead" }, dot, nameB, stat, el("span", { style: "flex:1" }),
+      el("button", { class: "sec sm", title: "Remove from wall", text: "✕", onclick: () => removeTile(T.camId) }));
+
+    const video = el("video");
+    video.autoplay = true; video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+    const recB = el("span", { class: "rec hidden", text: "● REC" });
+    const motB = el("span", { class: "mot hidden", text: "MOTION" });
+    const off = el("div", { class: "offl", text: "Offline" });
+    const vwrap = el("div", { class: "vwrap" }, video, recB, motB, off);
+
+    const bRec = el("button", { class: "sec sm", text: "⏺ Record", onclick: () => toggleRecord(T) });
+    const bMot = el("button", { class: "sec sm", text: "Motion: off", onclick: () => toggleMotion(T) });
+    const ctl = el("div", { class: "tctl hidden" });
+    const bar = el("div", { class: "tbar" },
+      el("button", { class: "sec sm", text: "📸 Screenshot", onclick: () => snapshot(T) }),
+      bRec, bMot,
+      el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
+      el("button", { class: "sec sm", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
+
+    const bFront = el("button", { class: "sec sm", text: "Front", onclick: () => sendCtl(T, "facing", "user") });
+    const bBack = el("button", { class: "sec sm", text: "Back", onclick: () => sendCtl(T, "facing", "environment") });
+    const bUW = el("button", { class: "sec sm", text: "Ultrawide", onclick: () => sendCtl(T, "ultrawide") });
+    const lens = el("select", { class: "sm" }, el("option", { value: "", text: "Lens…" }));
+    lens.onchange = () => { if (lens.value) sendCtl(T, "device", lens.value); };
+    const qual = el("select", { class: "sm" }, ...["low", "medium", "high"].map(q => el("option", { value: q, text: q[0].toUpperCase() + q.slice(1) })));
+    qual.value = "medium"; qual.onchange = () => sendCtl(T, "quality", qual.value);
+    const zoom = el("input", { type: "range", min: "1", max: "4", step: "0.1", value: "1" });
+    const zval = el("span", { class: "muted", text: "1.0×" });
+    zoom.oninput = () => onZoomInput(T);
+    const sens = el("input", { type: "range", min: "1", max: "100", step: "1", value: "60" });
+    sens.oninput = () => { T.motion.sens = +sens.value; };
+    const autoRec = el("input", { type: "checkbox" });
+    autoRec.onchange = () => { T.motion.autoRec = autoRec.checked; };
+    ctl.append(
+      crow("Camera", bFront, bBack, bUW),
+      crow("Lens", lens),
+      crow("Quality", qual),
+      crow("Zoom", zoom, zval),
+      crow("Motion sens.", sens),
+      el("label", { class: "muted" }, autoRec, " Record 10 s when motion is detected")
+    );
+
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl };
+    video.addEventListener("playing", () => { T.live = true; renderTileHead(T); });
+  }
+
+  function renderTileHead(T) {
+    const e = T.el;
+    e.nameB.textContent = T.name;
+    e.dot.className = "dot " + (T.live ? "ok" : T.online ? "warn" : "bad");
+    const res = T.state && T.state.res ? " · " + T.state.res + (T.state.fps ? " @" + T.state.fps : "") : "";
+    e.stat.textContent = T.live ? "live" + res : T.online ? "connecting…" : "offline";
+    e.off.textContent = T.online ? "Connecting…" : "Camera offline";
+    e.off.classList.toggle("hidden", T.live);
+  }
+
+  /* ---- presence & connection management ---- */
+  function onPresence() {
+    const cams = onlineCameras();
+    const by = new Map(cams.map(c => [c.camId, c]));
+    tiles.forEach(T => {
+      const c = by.get(T.camId);
+      if (c) {
+        T.name = c.name || T.name; T.owner = c.owner || "";
+        if (T.peerId !== c.peerId) { resetTilePc(T); T.peerId = c.peerId; }
+        T.online = true;
+        connectTile(T);
+      } else {
+        T.online = false; resetTilePc(T); T.peerId = null;
+      }
+      renderTileHead(T);
+    });
+    refreshAddSelect(cams);
+  }
+
+  function refreshAddSelect(cams) {
+    cams = cams || onlineCameras();
+    const sel = $("addCamSel"), cur = sel.value;
+    sel.innerHTML = "";
+    sel.appendChild(el("option", { value: "", text: "Add camera…" }));
+    cams.filter(c => !tiles.has(c.camId) && (c.owner === currentUser || currentUser === "admin"))
+      .forEach(c => sel.appendChild(el("option", { value: c.camId, text: (c.name || "Camera") + (c.owner ? " (" + c.owner + ")" : "") })));
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  }
+
+  function connectTile(T) {
+    if (!channelReady || !T.online || !T.peerId || T.live) return;
+    const since = Date.now() - T.lastJoin;
+    const bad = !T.pc || ["failed", "closed", "disconnected"].includes(T.pc.connectionState);
+    if (T.pc && !bad && since < 15000) return;
+    if (!T.pc && since < 4500) return;
+    T.lastJoin = Date.now();
+    send("viewer-join", { to: T.peerId, camId: T.camId });
+  }
+  setInterval(() => tiles.forEach(connectTile), 5000);
+
+  function onBroadcasterReady(p) {
+    if (!p) return;
+    const T = tiles.get(p.camId);
+    if (T && p.peerId) { if (T.peerId !== p.peerId) { resetTilePc(T); T.peerId = p.peerId; } T.online = true; renderTileHead(T); connectTile(T); }
+  }
+  function onBroadcasterStop(p) {
+    if (!p) return;
+    const T = tiles.get(p.camId);
+    if (T) { T.online = false; resetTilePc(T); renderTileHead(T); }
+  }
+
+  function resetTilePc(T) {
+    if (T.rec) stopRecord(T);
+    if (T.pc) { try { T.pc.close(); } catch {} }
+    T.pc = null; T.ice = []; T.remoteSet = false; T.live = false; T.stream = null;
+    if (T.el) { T.el.video.srcObject = null; renderTileHead(T); }
+  }
+
+  const tileByPeer = pid => [...tiles.values()].find(T => T.peerId === pid);
 
   async function onOffer(p) {
-    if (!watching || !p || p.to !== myId) return;
-    resetViewerPc();
-    const bid = p.from;
+    if (!p || p.to !== myId) return;
+    const T = tileByPeer(p.from);
+    if (!T) return;
+    if (T.rec) stopRecord(T);
+    if (T.pc) { try { T.pc.close(); } catch {} }
+    T.ice = []; T.remoteSet = false; T.live = false;
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    viewerPc = pc;
-    pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: bid, candidate: e.candidate.toJSON() }); };
+    T.pc = pc;
+    pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: p.from, candidate: e.candidate.toJSON() }); };
     pc.ontrack = e => {
-      const v = $("remoteVideo");
-      v.srcObject = e.streams[0];
-      v.classList.remove("hidden"); $("btnFull").classList.remove("hidden");
-      v.play().catch(() => {});
-      setMsg($("watchMsg"), "Live.", "ok");
+      T.stream = e.streams[0];
+      T.el.video.srcObject = T.stream;
+      T.el.video.play().catch(() => {});
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed") setMsg($("watchMsg"), "Connection failed (network may need a TURN relay). Retrying…", "err");
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") { remoteSet = false; if (watching) sendJoin(); }
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        if (T.pc === pc) { T.live = false; T.stream = null; renderTileHead(T); }
+      }
     };
     try {
       await pc.setRemoteDescription(p.sdp);
-      remoteSet = true;
-      viewerIce.forEach(c => pc.addIceCandidate(c).catch(() => {})); viewerIce = [];
+      T.remoteSet = true;
+      T.ice.forEach(c => pc.addIceCandidate(c).catch(() => {})); T.ice = [];
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      send("webrtc-answer", { to: bid, sdp: { type: answer.type, sdp: answer.sdp } });
+      send("webrtc-answer", { to: p.from, sdp: { type: answer.type, sdp: answer.sdp } });
     } catch (e) { console.warn("offer handling failed", e); }
   }
 
   function onIce(p) {
     if (!p || p.to !== myId || !p.candidate) return;
-    if (localStream) {                                   // I'm the broadcaster
-      const pc = peers.get(p.from);
-      if (!pc) return;
+    const pc = peers.get(p.from);                         // I'm the camera for this peer
+    if (pc) {
       if (pc.remoteDescription) pc.addIceCandidate(p.candidate).catch(() => {});
-      else { const q = castIceQueue.get(p.from) || []; q.push(p.candidate); castIceQueue.set(p.from, q); }
-    } else if (watching) {                               // I'm a viewer
-      if (viewerPc && viewerPc.remoteDescription) viewerPc.addIceCandidate(p.candidate).catch(() => {});
-      else viewerIce.push(p.candidate);
+      else { const q = castIce.get(p.from) || []; q.push(p.candidate); castIce.set(p.from, q); }
+      return;
+    }
+    const T = tileByPeer(p.from);                         // I'm a viewer of this peer
+    if (T && T.pc) {
+      if (T.remoteSet) T.pc.addIceCandidate(p.candidate).catch(() => {});
+      else T.ice.push(p.candidate);
     }
   }
 
-  function stopWatch(silent) {
-    watching = false;
-    if (joinTimer) clearInterval(joinTimer); joinTimer = null;
-    resetViewerPc();
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    $("remoteVideo").classList.add("hidden");
-    $("btnFull").classList.add("hidden");
-    $("btnStopWatch").classList.add("hidden"); $("btnWatch").classList.remove("hidden");
-    if (!silent) setMsg($("watchMsg"), "Stopped watching.");
+  /* ---- remote control from the tile ---- */
+  function sendCtl(T, cmd, value) {
+    if (!T.peerId || !T.online) return wallNote(T.name + " is offline.", "err");
+    send("camera-control", { to: T.peerId, camId: T.camId, cmd, value });
   }
 
-  function toggleFullscreen() {
-    const stage = $("stageRemote"), v = $("remoteVideo");
+  function onCameraState(p) {
+    if (!p || !p.state || (p.to !== "*" && p.to !== myId)) return;
+    const T = tileByPeer(p.from);
+    if (!T) return;
+    const st = p.state, e = T.el;
+    T.state = st;
+    if (st.name) T.name = st.name;
+    e.bFront.classList.toggle("on", st.facing === "user");
+    e.bBack.classList.toggle("on", st.facing === "environment");
+    // lenses
+    const want = JSON.stringify(st.lenses || []);
+    if (e.lens.dataset.sig !== want) {
+      e.lens.dataset.sig = want;
+      e.lens.innerHTML = "";
+      e.lens.appendChild(el("option", { value: "", text: "Lens…" }));
+      (st.lenses || []).forEach(l => e.lens.appendChild(el("option", { value: l.id, text: l.label + (isUltrawide(l) ? " (ultrawide)" : "") })));
+    }
+    if (st.deviceId) e.lens.value = st.deviceId;
+    if (st.quality && document.activeElement !== e.qual) e.qual.value = st.quality;
+    // zoom
+    if (st.zoom && st.zoom.supported) {
+      T.digital = false;
+      e.zoom.min = st.zoom.min; e.zoom.max = st.zoom.max; e.zoom.step = st.zoom.step;
+      if (document.activeElement !== e.zoom) e.zoom.value = st.zoom.value;
+      e.video.style.transform = "";
+    } else {
+      if (!T.digital || e.zoom.max !== "4") { e.zoom.min = 1; e.zoom.max = 4; e.zoom.step = 0.1; e.zoom.value = 1; }
+      T.digital = true;
+    }
+    e.zval.textContent = (+e.zoom.value).toFixed(1) + "×" + (T.digital ? " digital" : "");
+    if (st.notice) wallNote(T.name + ": " + st.notice, "err");
+    renderTileHead(T);
+  }
+
+  function onZoomInput(T) {
+    const v = +T.el.zoom.value;
+    T.el.zval.textContent = v.toFixed(1) + "×" + (T.digital ? " digital" : "");
+    if (T.digital) { T.el.video.style.transform = "scale(" + v + ")"; return; }
+    clearTimeout(T.zTimer);
+    T.zTimer = setTimeout(() => sendCtl(T, "zoom", v), 120);
+  }
+
+  /* ---- screenshot ---- */
+  function snapshot(T, quiet) {
+    const v = T.el.video;
+    if (!T.live || !v.videoWidth) { if (!quiet) wallNote("No live video on " + T.name + ".", "err"); return false; }
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    c.toBlob(b => { if (b) downloadBlob(b, safe(T.name) + "-" + stamp() + ".png"); }, "image/png");
+    return true;
+  }
+
+  /* ---- recording ---- */
+  function pickMime() {
+    if (!window.MediaRecorder) return null;
+    return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4;codecs=avc1", "video/mp4"]
+      .find(t => MediaRecorder.isTypeSupported(t)) || "";
+  }
+  function startRecord(T, auto) {
+    if (T.rec) return;
+    if (!T.live || !T.stream) return wallNote("No live video on " + T.name + " to record.", "err");
+    const mime = pickMime();
+    if (mime === null) return wallNote("Recording is not supported in this browser.", "err");
+    let mr;
+    try { mr = new MediaRecorder(T.stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : undefined); }
+    catch (e) { return wallNote("Could not start recording: " + (e.message || e.name), "err"); }
+    const rec = { mr, chunks: [], start: Date.now(), timer: null, auto: !!auto };
+    mr.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+    mr.onstop = () => {
+      clearInterval(rec.timer);
+      const type = mr.mimeType || "video/webm";
+      if (rec.chunks.length) downloadBlob(new Blob(rec.chunks, { type }), safe(T.name) + "-" + stamp() + (/mp4/.test(type) ? ".mp4" : ".webm"));
+      if (T.rec === rec) T.rec = null;
+      T.el.recB.classList.add("hidden");
+      T.el.bRec.textContent = "⏺ Record"; T.el.bRec.classList.remove("on");
+    };
+    T.rec = rec;
+    mr.start(1000);
+    const tick = () => {
+      const s = Math.floor((Date.now() - rec.start) / 1000);
+      T.el.recB.textContent = "● REC " + String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    };
+    tick(); rec.timer = setInterval(tick, 500);
+    T.el.recB.classList.remove("hidden");
+    T.el.bRec.textContent = "⏹ Stop"; T.el.bRec.classList.add("on");
+  }
+  function stopRecord(T) {
+    const rec = T.rec;
+    if (!rec) return;
+    try { if (rec.mr.state !== "inactive") rec.mr.stop(); } catch {}
+    T.rec = null;
+    clearInterval(rec.timer);
+    T.el.recB.classList.add("hidden");
+    T.el.bRec.textContent = "⏺ Record"; T.el.bRec.classList.remove("on");
+  }
+  function toggleRecord(T) { T.rec ? stopRecord(T) : startRecord(T, false); }
+
+  /* ---- motion detection (runs in this browser on the live video) ---- */
+  const MW = 64, MH = 48;
+  function toggleMotion(T) { T.motion.on ? stopMotion(T) : startMotion(T); }
+  function startMotion(T) {
+    const m = T.motion;
+    m.on = true; m.prev = null; m.hits = 0;
+    const c = document.createElement("canvas"); c.width = MW; c.height = MH;
+    m.ctx = c.getContext("2d", { willReadFrequently: true });
+    m.timer = setInterval(() => motionTick(T), 300);
+    T.el.bMot.textContent = "Motion: on"; T.el.bMot.classList.add("on");
+  }
+  function stopMotion(T) {
+    const m = T.motion;
+    m.on = false; clearInterval(m.timer); m.timer = null; m.prev = null;
+    T.el.bMot.textContent = "Motion: off"; T.el.bMot.classList.remove("on");
+    T.el.motB.classList.add("hidden"); T.el.root.classList.remove("alert");
+  }
+  function motionTick(T) {
+    const v = T.el.video, m = T.motion;
+    if (!T.live || !v.videoWidth || v.paused) { m.prev = null; return; }
+    m.ctx.drawImage(v, 0, 0, MW, MH);
+    const d = m.ctx.getImageData(0, 0, MW, MH).data;
+    const g = new Uint8Array(MW * MH);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+    if (m.prev) {
+      let changed = 0;
+      for (let k = 0; k < g.length; k++) if (Math.abs(g[k] - m.prev[k]) > 25) changed++;
+      const pct = changed / g.length * 100;
+      const need = 10 - m.sens * 0.095;           // sensitivity 1..100 -> 9.9% .. 0.5% of pixels changed
+      m.hits = pct >= need ? m.hits + 1 : 0;
+      if (m.hits >= 2) { m.hits = 0; triggerMotion(T); }
+    }
+    m.prev = g;
+  }
+  function triggerMotion(T) {
+    const m = T.motion;
+    T.el.motB.classList.remove("hidden"); T.el.root.classList.add("alert");
+    clearTimeout(m.badgeTimer);
+    m.badgeTimer = setTimeout(() => { T.el.motB.classList.add("hidden"); T.el.root.classList.remove("alert"); }, 3000);
+    const now = Date.now();
+    if (now - m.last < 15000) return;            // one event per camera every 15 s
+    m.last = now;
+    const v = T.el.video, c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    addMotionEvent(T.name, c.toDataURL("image/jpeg", 0.8));
+    logEvent("Motion detected on " + T.name);
+    if (m.autoRec && !T.rec) { startRecord(T, true); setTimeout(() => { if (T.rec && T.rec.auto) stopRecord(T); }, 10000); }
+  }
+  function addMotionEvent(name, dataUrl) {
+    motionEvents.unshift({ name, dataUrl, time: new Date() });
+    motionEvents.length = Math.min(motionEvents.length, 20);
+    const box = $("motionList"); box.innerHTML = "";
+    motionEvents.forEach(ev => box.appendChild(el("div", { class: "mitem" },
+      el("img", { src: ev.dataUrl, alt: "Motion snapshot" }),
+      el("div", { text: ev.name + " · " + ev.time.toLocaleTimeString() }),
+      el("a", { href: ev.dataUrl, download: safe(ev.name) + "-motion-" + stamp() + ".jpg", text: "Save" }))));
+  }
+
+  /* ---- fullscreen ---- */
+  function tileFullscreen(T) {
+    const w = T.el.vwrap, v = T.el.video;
     if (document.fullscreenElement) return document.exitFullscreen();
-    if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
-    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();   // iOS Safari
+    if (w.requestFullscreen) w.requestFullscreen().catch(() => {});
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  }
+  function wallFullscreen() {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    const w = $("wall");
+    if (w.requestFullscreen) w.requestFullscreen().catch(() => {});
+    else wallNote("Fullscreen wall is not supported on this browser. Use a tile’s ⛶ button.", "err");
   }
 
   /* ============ WIRING ============ */
@@ -698,7 +1232,7 @@
   $("btnRefresh").onclick = async () => {
     await checkCloud(); await syncAccounts();
     if (currentUser === "admin") refreshAdmin();
-    if (sb && !channelReady) openSignalChannel();
+    if (sb && !channelReady) openSignalChannel(); else onPresence();
   };
   $("btnSaveKey").onclick = async () => {
     const k = $("keyInput").value.trim();
@@ -709,13 +1243,49 @@
   };
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
   $("btnAdminPin").onclick = updateAdminPin;
+
   $("btnStart").onclick = startCast;
   $("btnStopCast").onclick = () => stopCast(false);
-  $("camFacing").onchange = switchCamera;
-  $("btnWatch").onclick = startWatch;
-  $("btnStopWatch").onclick = () => stopWatch(false);
-  $("btnFull").onclick = toggleFullscreen;
-  window.addEventListener("beforeunload", () => { try { if (localStream) send("broadcaster-stop", {}); } catch {} });
+  $("camName").onchange = () => {
+    try { localStorage.setItem(LS.camName, camName()); } catch {}
+    if (localStream) { trackPresence(); broadcastState(); }
+  };
+  $("camFacing").onchange = async () => {
+    camPrefs.facing = $("camFacing").value; camPrefs.deviceId = null;
+    if (!localStream) return;
+    try { await reacquire(); } catch (e) { setMsg($("castMsg"), "Could not switch camera: " + (e.message || e.name), "err"); }
+    broadcastState();
+  };
+  $("camQuality").onchange = async () => {
+    camPrefs.quality = $("camQuality").value;
+    if (!localStream) return;
+    await setQuality(camPrefs.quality); updateCamInfo(); broadcastState();
+  };
+
+  $("btnAddCam").onclick = () => {
+    const id = $("addCamSel").value;
+    if (!id) return;
+    const c = onlineCameras().find(x => x.camId === id);
+    addTile(id, c ? c.name : "Camera");
+  };
+  $("btnAddAll").onclick = () => {
+    [...$("addCamSel").options].filter(o => o.value).forEach(o => {
+      const c = onlineCameras().find(x => x.camId === o.value);
+      addTile(o.value, c ? c.name : "Camera");
+    });
+  };
+  $("gridCols").onchange = applyCols;
+  $("btnSnapAll").onclick = () => {
+    let n = 0; tiles.forEach(T => { if (snapshot(T, true)) n++; });
+    wallNote(n ? "Saved " + n + " screenshot" + (n > 1 ? "s" : "") + "." : "No live cameras to capture.", n ? "ok" : "err");
+  };
+  $("btnRecAll").onclick = () => {
+    const anyRec = [...tiles.values()].some(T => T.rec);
+    tiles.forEach(T => anyRec ? stopRecord(T) : startRecord(T, false));
+    $("btnRecAll").textContent = anyRec ? "⏺ Record all" : "⏹ Stop all";
+  };
+  $("btnWallFull").onclick = wallFullscreen;
+  window.addEventListener("beforeunload", () => { try { if (localStream) send("broadcaster-stop", { camId }); } catch {} });
 
   (async function boot() {
     initClient();
