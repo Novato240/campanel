@@ -2,1864 +2,445 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CamPanel — Surveillance & Multi-Cam Console</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CamPanel — Surveillance & Cloud Sync</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #0b0f17;
-      --surface: #121824;
-      --surface-alt: #0e131d;
-      --border: #242e42;
-      --text: #e6ecf5;
-      --muted: #8b9bb4;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --danger: #b91c1c;
-      --ok: #15803d;
-      --warn: #b45309;
+      --card: #131a26;
+      --card-2: #192232;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.09);
     }
-    * {
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 16px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      line-height: 1.4;
     }
-    .container { max-width: 1280px; margin: 0 auto; }
-    h1, h2 {
-      margin: 0 0 10px;
-      font-size: 1.05rem;
-      font-weight: 600;
-      letter-spacing: 0.01em;
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
     }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-    .row {
+    .topbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
       align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h2, h3 { margin: 0 0 12px; font-size: 1rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
       margin-bottom: 10px;
     }
-    .row:last-child { margin-bottom: 0; }
-    .between { justify-content: space-between; }
-    input, select, button {
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 11px;
-      font-size: 0.9rem;
-    }
-    input[type="text"], input[type="password"], select { flex: 1 1 140px; }
-    input[type="number"] { width: 72px; }
     button {
-      font-weight: 500;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-    button:hover:not(:disabled) { border-color: #3b4b6b; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-    button.warn { background: var(--warn); border-color: var(--warn); color: #fff; }
-    button.active-state { background: var(--ok); border-color: var(--ok); color: #fff; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .muted { color: var(--muted); font-size: 0.82rem; }
-    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .badge {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      background: var(--surface-alt);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      margin-left: 6px;
-    }
-    .badge.online { color: #86efac; border-color: #166534; background: rgba(21, 128, 61, 0.18); }
-    .badge.offline { color: #94a3b8; }
-    .badge.bat-low { color: #fca5a5; border-color: #991b1b; background: rgba(185, 28, 28, 0.22); }
-    .hidden { display: none !important; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-      gap: 14px;
-    }
-    .tile {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      padding: 9px 14px;
       border-radius: 8px;
-      padding: 12px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .tile.alert { border-color: #ef4444; }
-    .video-box {
+    button.secondary { background: var(--card-2); color: var(--text); }
+    button.danger { background: var(--danger); }
+    .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .cam-stage {
       position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
       background: #05070b;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 10px;
       overflow: hidden;
+      min-height: 260px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    video {
+    .cam-stage img, .cam-stage video, .cam-stage iframe {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
+      max-height: 520px;
+      object-fit: contain;
+      border: 0;
       display: block;
-      transition: transform 0.2s ease;
     }
-    video.night-vision {
-      filter: brightness(2.05) contrast(1.4) saturate(0.25) sepia(1) hue-rotate(68deg);
-    }
-    .ts-overlay {
-      position: absolute;
-      left: 8px;
-      bottom: 8px;
-      background: rgba(8, 11, 18, 0.78);
-      color: #f1f5f9;
-      padding: 3px 7px;
-      border-radius: 4px;
-      font-size: 0.72rem;
-      pointer-events: none;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-      margin-top: 8px;
-    }
-    th, td {
-      text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    th { color: var(--muted); font-weight: 600; }
-    #blackout, #freezeOverlay {
-      position: fixed;
-      inset: 0;
-      background: #05070c;
-      z-index: 9999;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 20px;
-      text-align: center;
-    }
-    #blackout.active, #freezeOverlay.active { display: flex; }
-    #log {
-      max-height: 120px;
-      overflow-y: auto;
-      font-size: 0.78rem;
-      color: var(--muted);
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-      margin-top: 8px;
-    }
-    .auth-box { max-width: 420px; margin: 48px auto; }
-    .tabs-mini { display: flex; gap: 6px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="container">
-
-    <!-- SIGN IN / REGISTER SCREEN -->
-    <div id="loginScreen" class="card auth-box">
-      <div class="tabs-mini">
-        <button id="showSignInTab" class="primary" style="flex:1;">Sign In</button>
-        <button id="showRegisterTab" style="flex:1;">Create Account</button>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="row">
+        <span class="brand">CamPanel</span>
+        <span id="syncBadge" class="status">Sync: Ready</span>
       </div>
-
-      <div id="signInForm">
-        <h1>CamPanel Sign In</h1>
-        <p class="muted">Sign in to access your private camera namespace.</p>
-        <div class="row">
-          <input type="text" id="loginUserInput" placeholder="Username" autocomplete="username" />
-        </div>
-        <div class="row">
-          <input type="password" id="loginPinInput" placeholder="Passcode / PIN" autocomplete="current-password" />
-          <button id="loginBtn" class="primary">Sign In</button>
-        </div>
+      <div class="row">
+        <span id="activeUserLabel" class="status">Signed out</span>
+        <button id="logoutBtn" class="secondary hidden" onclick="logout()">Sign Out</button>
       </div>
-
-      <div id="registerForm" class="hidden">
-        <h1>Create Friend Account</h1>
-        <p class="muted">Register your own account. Your cameras stay isolated from other users.</p>
-        <div class="row">
-          <input type="text" id="regUserInput" placeholder="Choose username (letters/numbers)" autocomplete="off" />
-        </div>
-        <div class="row">
-          <input type="password" id="regPinInput" placeholder="Choose passcode / PIN (min 4 chars)" autocomplete="new-password" />
-        </div>
-        <div class="row">
-          <input type="password" id="regPinConfirm" placeholder="Confirm passcode / PIN" autocomplete="new-password" />
-          <button id="registerBtn" class="primary">Create Account</button>
-        </div>
-      </div>
-
-      <div id="loginMsg" class="muted"></div>
     </div>
 
-    <!-- MAIN CONSOLE -->
-    <div id="appScreen" class="hidden">
+    <!-- Auth Section -->
+    <div id="authCard" class="grid-2">
       <div class="card">
-        <div class="row between">
+        <h2>Sign In</h2>
+        <label>Username</label>
+        <input id="loginUser" type="text" placeholder="admin or user" />
+        <label>PIN / Password (plain text)</label>
+        <input id="loginPin" type="text" placeholder="Enter PIN or password" />
+        <button onclick="login()">Sign In</button>
+        <div id="loginMsg" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Create Account</h2>
+        <label>New Username</label>
+        <input id="regUser" type="text" placeholder="e.g. phone_cam" />
+        <label>PIN / Password (plain text)</label>
+        <input id="regPin" type="text" placeholder="e.g. 1234" />
+        <button class="secondary" onclick="registerAccount()">Create & Sync</button>
+        <div id="regMsg" class="status"></div>
+      </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="appSection" class="hidden">
+      <div class="card">
+        <h2>Live Camera Viewer (PC & Phone)</h2>
+        <div class="grid-2">
           <div>
-            <strong>CamPanel Console</strong>
-            <span id="activeUserBadge" class="badge">User: -</span>
-            <span id="myDeviceBadge" class="badge">Detecting...</span>
-            <span id="myBatteryBadge" class="badge mono">Bat: --</span>
-            <span id="clockBadge" class="badge mono">--:--:--</span>
+            <label>Camera Stream / Snapshot / WebRTC / HLS URL</label>
+            <input id="camUrlInput" type="text" placeholder="http://192.168.1.50/video/mjpg.cgi or snapshot/WebRTC URL" />
           </div>
-          <div class="row" style="margin-bottom:0;">
-            <button id="adminSectionTab" class="hidden">Admin Section</button>
-            <button id="logoutBtn">Sign Out</button>
+          <div>
+            <label>Stream Mode</label>
+            <select id="camModeInput">
+              <option value="mjpeg">MJPEG / Image Stream (&lt;img&gt;)</option>
+              <option value="snapshot">Auto-Refresh Snapshot (every 2s)</option>
+              <option value="video">HTML5 Video / HLS (&lt;video&gt;)</option>
+              <option value="embed">WebRTC / Stream Page (&lt;iframe&gt;)</option>
+            </select>
           </div>
         </div>
-        <div class="row">
-          <button id="tabCam" class="primary">Camera Transmitter</button>
-          <button id="tabView">Monitoring Panel</button>
+        <div class="row" style="margin-bottom: 12px;">
+          <button onclick="applyCameraStream()">Load Stream</button>
+          <button class="secondary" onclick="captureSnapshot()">Download Snapshot</button>
+          <button class="secondary" onclick="toggleFullscreen()">Fullscreen</button>
         </div>
-        <div id="topStatus" class="muted">Your cameras are private to your account namespace.</div>
+
+        <div id="camStage" class="cam-stage">
+          <span id="camPlaceholder" class="status">Enter a camera stream or snapshot URL and click Load Stream.</span>
+          <img id="camImg" class="hidden" alt="Camera Feed" />
+          <video id="camVideo" class="hidden" controls autoplay muted playsinline></video>
+          <iframe id="camIframe" class="hidden" allow="autoplay; fullscreen"></iframe>
+        </div>
+        <div id="camStatus" class="status">Tip: Direct rtsp:// links require an RTSP-to-WebRTC/HTTP bridge (such as go2rtc or MediaMTX) to play in browsers.</div>
       </div>
 
-      <!-- DEDICATED ADMIN SECTION -->
-      <div id="adminSection" class="card hidden">
-        <div class="row between">
-          <h2>Admin Control Section</h2>
-          <span id="adminHubStatus" class="badge">Admin Hub: Starting...</span>
-        </div>
-
-        <!-- Emergency & System Controls -->
-        <div class="card" style="background:var(--surface-alt);margin-bottom:12px;">
-          <h2>System & Emergency Tools</h2>
-          <div class="row">
-            <button id="freezeAllBtn" class="danger">Freeze Everything</button>
-            <button id="unfreezeAllBtn" class="active-state hidden">Unfreeze System</button>
-            <button id="lowBwAllBtn" class="warn">Force Low Quality (480p)</button>
-            <button id="clearLogBtn">Clear Event Log</button>
-            <button id="clearMyCamsBtn">Clear My Saved Cams</button>
-          </div>
-          <div id="adminActionMsg" class="muted mono"></div>
-        </div>
-
-        <!-- Change Admin Password -->
-        <div class="card" style="background:var(--surface-alt);margin-bottom:12px;">
-          <h2>Change Admin Password / PIN</h2>
-          <div class="row">
-            <input type="password" id="currentAdminPinInput" placeholder="Current Admin PIN" />
-            <input type="password" id="newAdminPinInput" placeholder="New Admin PIN (min 4 chars)" />
-            <input type="password" id="confirmAdminPinInput" placeholder="Confirm New Admin PIN" />
-            <button id="changeAdminPinBtn" class="primary">Update Admin PIN</button>
-          </div>
-          <div id="pinChangeMsg" class="muted"></div>
-        </div>
-
-        <!-- Users & Connected Sessions -->
-        <div class="card" style="background:var(--surface-alt);margin-bottom:0;">
-          <h2>Users & Connected Sessions</h2>
-          <div class="row">
-            <input type="text" id="adminNewUser" placeholder="Create friend username" />
-            <input type="password" id="adminNewPin" placeholder="Set PIN" />
-            <button id="adminAddUserBtn" class="primary">Add / Update User</button>
-          </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Username</th>
-                  <th>Status</th>
-                  <th>Device</th>
-                  <th>Battery</th>
-                  <th>Cameras (Live / Saved)</th>
-                  <th>Last Seen</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="adminUsersTable"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- CAMERA TRANSMITTER MODE -->
-      <div id="camSection" class="card hidden">
-        <h2>Camera Transmitter (Private to <span id="camOwnerLabel">User</span>)</h2>
-        <div class="row">
-          <input type="text" id="camId" value="cam-1" placeholder="Camera Name (e.g. living-room)" />
-          <input type="password" id="camPin" value="1234" placeholder="Camera Stream PIN" />
-        </div>
-        <div class="row">
-          <select id="qualitySelect" title="Stream Quality">
-            <option value="low">Low (480p @ 12fps — Low Bandwidth)</option>
-            <option value="balanced" selected>Balanced (720p @ 15fps)</option>
-            <option value="high">High (1080p @ 30fps — Max Detail)</option>
-            <option value="ultra">Ultra (1080p @ 60fps — High Bandwidth)</option>
-          </select>
-          <select id="mountAngleSelect" title="Physical Mount Rotation">
-            <option value="0">Mount Angle: 0° (Normal)</option>
-            <option value="90">Mount Angle: 90° Clockwise</option>
-            <option value="180">Mount Angle: 180° (Upside Down)</option>
-            <option value="270">Mount Angle: 270° (Counter-Clockwise)</option>
-          </select>
-        </div>
-        <div class="row">
-          <select id="lensSelect">
-            <option value="">Auto Rear Lens</option>
-          </select>
-          <button id="scanLensesBtn">Scan Lenses</button>
-        </div>
-        <div class="row">
-          <button id="startCam" class="primary">Start Stream</button>
-          <button id="stopCam" class="danger" disabled>Stop</button>
-          <button id="blackoutBtn" disabled>Screen Blackout</button>
-        </div>
-        <div class="row">
-          <span id="camState" class="muted mono">Idle</span>
-        </div>
-        <div class="video-box">
-          <video id="preview" autoplay playsinline muted></video>
-          <div id="previewStamp" class="ts-overlay mono">STANDBY</div>
-        </div>
-      </div>
-
-      <!-- MONITORING PANEL -->
-      <div id="viewSection" class="hidden">
+      <div class="grid-2">
         <div class="card">
-          <h2>Monitoring Panel (<span id="viewOwnerLabel">User</span>'s Private Cameras)</h2>
-          <div class="row">
-            <input type="text" id="targetId" value="cam-1" placeholder="Your Camera Name (e.g. cam-1)" />
-            <input type="password" id="targetPin" value="1234" placeholder="Camera Stream PIN" />
-            <button id="connectBtn" class="primary">Add Camera</button>
-            <button id="localSelfCamBtn">Add Local Camera</button>
-          </div>
-          <div class="row">
-            <label class="muted"><input type="checkbox" id="motionOn" checked /> Motion Detection</label>
-            <label class="muted">Threshold %: <input id="thresh" type="number" min="2" max="90" value="18" /></label>
-            <label class="muted"><input type="checkbox" id="beepOn" checked /> Audio Alert</label>
-            <label class="muted"><input type="checkbox" id="autoRecOn" /> Auto-Record (10s)</label>
-          </div>
-          <div id="log" class="mono"></div>
+          <h3>Admin PIN Update (Plain Text)</h3>
+          <label>New Admin PIN</label>
+          <input id="newAdminPin" type="text" placeholder="New admin PIN" />
+          <button onclick="updateAdminPin()">Update Admin PIN</button>
+          <div id="adminMsg" class="status"></div>
         </div>
 
-        <div id="grid" class="grid"></div>
+        <div class="card">
+          <h3>Accounts & Active Devices</h3>
+          <table>
+            <thead>
+              <tr><th>Account</th><th>PIN</th><th>Device</th></tr>
+            </thead>
+            <tbody id="accountsTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
-
-  <!-- SCREEN BLACKOUT OVERLAY -->
-  <div id="blackout">
-    <div class="muted">Screen Blackout Active — Stream Running</div>
-    <button id="exitBlackout">Restore Display</button>
-  </div>
-
-  <!-- SYSTEM FREEZE OVERLAY -->
-  <div id="freezeOverlay">
-    <h2>SYSTEM FROZEN BY ADMIN</h2>
-    <p class="muted">Streams, motion alerts, and active recordings are paused until unfrozen.</p>
-    <button id="overlayUnfreezeBtn" class="primary hidden">Unfreeze System</button>
-  </div>
-
-  <canvas id="mCanvas" width="160" height="90" class="hidden"></canvas>
-  <canvas id="stampCanvas" class="hidden"></canvas>
 
   <script>
     const SUPABASE_URL = "https://kdyucquakcjatpvdgzse.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_H1w41EDAiPkD3z35UrRD_Q_W61SbM5d";
-    const sb = (window.supabase && window.supabase.createClient)
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const ADMIN_HUB_ID = 'campanel_admin_hub_2026_v1';
-    const USERS_STORAGE_KEY = 'campanel_users_v2';
-    const BANNED_STORAGE_KEY = 'campanel_banned_v1';
-    const SESSION_USER_KEY = 'campanel_session_user_v2';
-    const FREEZE_STATE_KEY = 'campanel_frozen_v1';
-
-    const QUALITY_PRESETS = {
-      low:      { label: '480p@12fps',  width: { ideal: 640 },  height: { ideal: 480 },  frameRate: { ideal: 12, max: 15 }, stampFps: 10 },
-      balanced: { label: '720p@15fps',  width: { ideal: 1280 }, height: { ideal: 720 },  frameRate: { ideal: 15, max: 20 }, stampFps: 15 },
-      high:     { label: '1080p@30fps', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 }, stampFps: 24 },
-      ultra:    { label: '1080p@60fps', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, max: 60 }, stampFps: 60 }
-    };
-
-    function sanitizeUsername(raw) {
-      return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    }
-
-    function getUsersMap() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(USERS_STORAGE_KEY) || 'null');
-        if (parsed && typeof parsed === 'object' && parsed.admin) return parsed;
-      } catch (_) {}
-      const defaults = {
-        admin: { pin: '2026', role: 'admin', createdAt: Date.now() }
-      };
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    function saveUsersMap(map) {
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(map));
-    }
-
-    async function fetchCloudAccount(uname) {
-      if (!sb || !uname) return null;
-      try {
-        const { data, error } = await sb
-          .from('campanel_accounts')
-          .select('username, pin, updated_at')
-          .eq('username', uname)
-          .maybeSingle();
-        if (error) return null;
-        return data || null;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    async function upsertCloudAccount(uname, pin) {
-      if (!sb || !uname || !pin) return false;
-      try {
-        const { error } = await sb
-          .from('campanel_accounts')
-          .upsert({
-            username: uname,
-            pin: pin,
-            updated_at: new Date().toISOString()
-          });
-        return !error;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    async function deleteCloudAccount(uname) {
-      if (!sb || !uname || uname === 'admin') return false;
-      try {
-        const { error } = await sb
-          .from('campanel_accounts')
-          .delete()
-          .eq('username', uname);
-        return !error;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    function getBannedList() {
-      try {
-        const list = JSON.parse(localStorage.getItem(BANNED_STORAGE_KEY) || '[]');
-        return Array.isArray(list) ? list : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function saveBannedList(list) {
-      localStorage.setItem(BANNED_STORAGE_KEY, JSON.stringify(Array.from(new Set(list))));
-    }
-
-    function detectDeviceOS() {
-      const ua = navigator.userAgent || '';
-      if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone';
-      if (/Android/i.test(ua)) return 'Android';
-      if (/Mac/i.test(ua)) return 'macOS';
-      if (/Win/i.test(ua)) return 'Windows';
-      return 'Device';
-    }
-
-    function formatDateTimeStamp(label) {
-      const now = new Date();
-      const dateStr = now.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
-      const timeStr = now.toLocaleTimeString(undefined, { hour12: false });
-      return label ? `${label} | ${dateStr} ${timeStr}` : `${dateStr} ${timeStr}`;
-    }
-
-    const LOCAL_OS = detectDeviceOS();
-    document.getElementById('myDeviceBadge').textContent = LOCAL_OS;
-    const myBatteryBadge = document.getElementById('myBatteryBadge');
-    const clockBadge = document.getElementById('clockBadge');
-    setInterval(() => {
-      clockBadge.textContent = new Date().toLocaleTimeString(undefined, { hour12: false });
-    }, 1000);
-
-    // Battery Status Watcher
-    let batteryLabel = 'N/A';
-    let batteryPct = null;
-    let batteryCharging = false;
-
-    function updateLocalBatteryBadge() {
-      if (!myBatteryBadge) return;
-      myBatteryBadge.textContent = `Bat: ${batteryLabel}`;
-      myBatteryBadge.classList.toggle('online', batteryCharging);
-      myBatteryBadge.classList.toggle('bat-low', !batteryCharging && typeof batteryPct === 'number' && batteryPct <= 20);
-    }
-
-    async function initBatteryWatcher() {
-      if (!('getBattery' in navigator)) {
-        batteryLabel = 'N/A';
-        updateLocalBatteryBadge();
-        return;
-      }
-      try {
-        const bat = await navigator.getBattery();
-        const refreshBattery = () => {
-          batteryPct = Math.round(bat.level * 100);
-          batteryCharging = Boolean(bat.charging);
-          batteryLabel = `${batteryPct}%${batteryCharging ? ' ⚡' : ''}`;
-          updateLocalBatteryBadge();
-          if (typeof broadcastMeta === 'function') broadcastMeta();
-        };
-        refreshBattery();
-        bat.addEventListener('levelchange', refreshBattery);
-        bat.addEventListener('chargingchange', refreshBattery);
-      } catch (_) {
-        batteryLabel = 'N/A';
-        updateLocalBatteryBadge();
-      }
-    }
-
-    // DOM Elements
-    const showSignInTab = document.getElementById('showSignInTab');
-    const showRegisterTab = document.getElementById('showRegisterTab');
-    const signInForm = document.getElementById('signInForm');
-    const registerForm = document.getElementById('registerForm');
-    const loginScreen = document.getElementById('loginScreen');
-    const appScreen = document.getElementById('appScreen');
-    const loginUserInput = document.getElementById('loginUserInput');
-    const loginPinInput = document.getElementById('loginPinInput');
-    const loginBtn = document.getElementById('loginBtn');
-    const regUserInput = document.getElementById('regUserInput');
-    const regPinInput = document.getElementById('regPinInput');
-    const regPinConfirm = document.getElementById('regPinConfirm');
-    const registerBtn = document.getElementById('registerBtn');
-    const loginMsg = document.getElementById('loginMsg');
-
-    const activeUserBadge = document.getElementById('activeUserBadge');
-    const adminSectionTab = document.getElementById('adminSectionTab');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const adminSection = document.getElementById('adminSection');
-    const adminHubStatus = document.getElementById('adminHubStatus');
-    const freezeAllBtn = document.getElementById('freezeAllBtn');
-    const unfreezeAllBtn = document.getElementById('unfreezeAllBtn');
-    const lowBwAllBtn = document.getElementById('lowBwAllBtn');
-    const clearLogBtn = document.getElementById('clearLogBtn');
-    const clearMyCamsBtn = document.getElementById('clearMyCamsBtn');
-    const adminActionMsg = document.getElementById('adminActionMsg');
-    const currentAdminPinInput = document.getElementById('currentAdminPinInput');
-    const newAdminPinInput = document.getElementById('newAdminPinInput');
-    const confirmAdminPinInput = document.getElementById('confirmAdminPinInput');
-    const changeAdminPinBtn = document.getElementById('changeAdminPinBtn');
-    const pinChangeMsg = document.getElementById('pinChangeMsg');
-    const adminNewUser = document.getElementById('adminNewUser');
-    const adminNewPin = document.getElementById('adminNewPin');
-    const adminAddUserBtn = document.getElementById('adminAddUserBtn');
-    const adminUsersTable = document.getElementById('adminUsersTable');
-
-    const tabCam = document.getElementById('tabCam');
-    const tabView = document.getElementById('tabView');
-    const camSection = document.getElementById('camSection');
-    const viewSection = document.getElementById('viewSection');
-    const camOwnerLabel = document.getElementById('camOwnerLabel');
-    const viewOwnerLabel = document.getElementById('viewOwnerLabel');
-
-    const freezeOverlay = document.getElementById('freezeOverlay');
-    const overlayUnfreezeBtn = document.getElementById('overlayUnfreezeBtn');
-
-    const camIdEl = document.getElementById('camId');
-    const camPinEl = document.getElementById('camPin');
-    const qualitySelect = document.getElementById('qualitySelect');
-    const mountAngleSelect = document.getElementById('mountAngleSelect');
-    const lensSelect = document.getElementById('lensSelect');
-    const scanLensesBtn = document.getElementById('scanLensesBtn');
-    const startCamBtn = document.getElementById('startCam');
-    const stopCamBtn = document.getElementById('stopCam');
-    const blackoutBtn = document.getElementById('blackoutBtn');
-    const camStateEl = document.getElementById('camState');
-    const previewEl = document.getElementById('preview');
-    const previewStamp = document.getElementById('previewStamp');
-    const blackoutEl = document.getElementById('blackout');
-    const exitBlackoutBtn = document.getElementById('exitBlackout');
-
-    const targetIdEl = document.getElementById('targetId');
-    const targetPinEl = document.getElementById('targetPin');
-    const connectBtn = document.getElementById('connectBtn');
-    const localSelfCamBtn = document.getElementById('localSelfCamBtn');
-    const motionOnEl = document.getElementById('motionOn');
-    const threshEl = document.getElementById('thresh');
-    const beepOnEl = document.getElementById('beepOn');
-    const autoRecOnEl = document.getElementById('autoRecOn');
-    const logEl = document.getElementById('log');
-    const gridEl = document.getElementById('grid');
-    const mCanvas = document.getElementById('mCanvas');
-    const mCtx = mCanvas.getContext('2d', { willReadFrequently: true });
-    const stampCanvas = document.getElementById('stampCanvas');
-    const stampCtx = stampCanvas.getContext('2d');
+    const LOCAL_ACCOUNTS_KEY = "campanel_local_accounts_v1";
+    const LOCAL_CAM_KEY = "campanel_cam_config_v1";
+    const SESSION_ID = "sess_" + Math.random().toString(36).slice(2, 10);
 
     let currentUser = null;
-    let isFrozen = localStorage.getItem(FREEZE_STATE_KEY) === '1';
-    let peerHost = null;
-    let activeHostShortId = '';
-    let idRetryCount = 0;
-    let rawStream = null;
-    let stampedStream = null;
-    let stampTimer = null;
-    let wakeLock = null;
-    let availableLenses = [];
-    const viewerConns = new Set();
-    const activeCalls = new Set();
-    const activeCams = new Map();
+    let snapshotTimer = null;
+    let heartbeatTimer = null;
 
-    let adminHubPeer = null;
-    let telemetryPeer = null;
-    let telemetryTimer = null;
-    let activeUserHubConn = null;
-    const livePresence = new Map();
-
-    initBatteryWatcher();
-
-    function buildScopedPeerId(username, shortCamId) {
-      const u = sanitizeUsername(username) || 'guest';
-      const c = String(shortCamId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      return `cp_${u}_${c}`;
-    }
-
-    function addLog(msg) {
-      const div = document.createElement('div');
-      const who = currentUser ? `[${currentUser.username}] ` : '';
-      div.textContent = `${formatDateTimeStamp()} — ${who}${msg}`;
-      logEl.prepend(div);
-    }
-
-    function stopCameraHost() {
-      if (stampTimer) { clearInterval(stampTimer); stampTimer = null; }
-      if (rawStream) { rawStream.getTracks().forEach((t) => t.stop()); rawStream = null; }
-      if (peerHost) { peerHost.destroy(); peerHost = null; }
-      if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-      viewerConns.clear();
-      activeCalls.clear();
-      activeHostShortId = '';
-      blackoutEl.classList.remove('active');
-      previewEl.srcObject = null;
-      previewStamp.textContent = 'STANDBY';
-      camStateEl.textContent = 'Stopped.';
-      startCamBtn.disabled = false;
-      stopCamBtn.disabled = true;
-      blackoutBtn.disabled = true;
-    }
-
-    function stopAllActiveRecordings() {
-      for (const item of activeCams.values()) {
-        if (item.rec && item.rec.state === 'recording') {
-          item.rec.stop();
-          item.recBtn.textContent = 'Record';
-        }
-      }
-    }
-
-    function applyFreezeUI() {
-      localStorage.setItem(FREEZE_STATE_KEY, isFrozen ? '1' : '0');
-      const showOverlay = isFrozen && (!currentUser || currentUser.role !== 'admin');
-      freezeOverlay.classList.toggle('active', showOverlay);
-      overlayUnfreezeBtn.classList.toggle('hidden', !currentUser || currentUser.role !== 'admin');
-      freezeAllBtn.classList.toggle('hidden', isFrozen);
-      unfreezeAllBtn.classList.toggle('hidden', !isFrozen);
-      if (isFrozen) {
-        motionOnEl.checked = false;
-        stopAllActiveRecordings();
-        stopCameraHost();
-      }
-    }
-
-    function broadcastToConnectedUsers(messageObj) {
-      for (const pres of livePresence.values()) {
-        if (pres && pres.conn && pres.conn.open) {
-          try { pres.conn.send(messageObj); } catch (_) {}
-        }
-      }
-    }
-
-    freezeAllBtn.onclick = () => {
-      isFrozen = true;
-      applyFreezeUI();
-      broadcastToConnectedUsers({ type: 'system_freeze' });
-      adminActionMsg.textContent = 'System frozen: local stream stopped, recordings halted, freeze signal sent.';
-      addLog('Admin froze system');
-    };
-
-    function unfreezeSystem() {
-      isFrozen = false;
-      applyFreezeUI();
-      broadcastToConnectedUsers({ type: 'system_unfreeze' });
-      adminActionMsg.textContent = 'System unfrozen: normal operation restored.';
-      addLog('Admin unfroze system');
-    }
-
-    unfreezeAllBtn.onclick = unfreezeSystem;
-    overlayUnfreezeBtn.onclick = unfreezeSystem;
-
-    lowBwAllBtn.onclick = () => {
-      qualitySelect.value = 'low';
-      saveCamConfig();
-      if (rawStream) openCameraTrack(lensSelect.value || '').catch(() => {});
-      for (const item of activeCams.values()) {
-        if (!item.isLocal && item.conn && item.conn.open) {
-          item.quality = 'low';
-          if (item.qualSel) item.qualSel.value = 'low';
-          item.conn.send({ type: 'set_quality', quality: 'low' });
-        }
-      }
-      broadcastToConnectedUsers({ type: 'force_low_quality' });
-      adminActionMsg.textContent = 'Applied Low (480p) quality to active cameras.';
-      addLog('Admin forced low-bandwidth quality');
-    };
-
-    clearLogBtn.onclick = () => {
-      logEl.innerHTML = '';
-      adminActionMsg.textContent = 'Event log cleared.';
-    };
-
-    clearMyCamsBtn.onclick = () => {
-      for (const item of activeCams.values()) {
-        if (item.rec && item.rec.state === 'recording') item.rec.stop();
-        if (item.isLocal && item.stream) item.stream.getTracks().forEach((t) => t.stop());
-        if (item.peer) item.peer.destroy();
-      }
-      activeCams.clear();
-      gridEl.innerHTML = '';
-      localStorage.removeItem(getUserPanelKey());
-      adminActionMsg.textContent = 'Cleared saved cameras for current user.';
-      renderAdminTable();
-    };
-
-    changeAdminPinBtn.onclick = async () => {
-      const curPin = currentAdminPinInput.value.trim();
-      const nextPin = newAdminPinInput.value.trim();
-      const confPin = confirmAdminPinInput.value.trim();
-      const users = getUsersMap();
-      const cloudAdmin = await fetchCloudAccount('admin');
-      const activeAdminPin = (cloudAdmin && cloudAdmin.pin) || (users.admin && users.admin.pin) || '2026';
-
-      if (curPin !== activeAdminPin) {
-        pinChangeMsg.textContent = 'Current Admin PIN is incorrect.';
-        return;
-      }
-      if (nextPin.length < 4) {
-        pinChangeMsg.textContent = 'New Admin PIN must be at least 4 characters.';
-        return;
-      }
-      if (nextPin !== confPin) {
-        pinChangeMsg.textContent = 'New PIN and confirmation do not match.';
-        return;
-      }
-
-      users.admin = { ...(users.admin || { role: 'admin', createdAt: Date.now() }), pin: nextPin, role: 'admin' };
-      saveUsersMap(users);
-      const synced = await upsertCloudAccount('admin', nextPin);
-
-      currentAdminPinInput.value = '';
-      newAdminPinInput.value = '';
-      confirmAdminPinInput.value = '';
-      pinChangeMsg.textContent = synced
-        ? 'Admin PIN updated and synced to cloud.'
-        : 'Admin PIN updated locally (cloud sync pending).';
-      addLog('Admin updated administrator PIN');
-    };
-
-    // Auth UI Tabs
-    showSignInTab.onclick = () => {
-      signInForm.classList.remove('hidden');
-      registerForm.classList.add('hidden');
-      showSignInTab.classList.add('primary');
-      showRegisterTab.classList.remove('primary');
-      loginMsg.textContent = '';
-    };
-
-    showRegisterTab.onclick = () => {
-      registerForm.classList.remove('hidden');
-      signInForm.classList.add('hidden');
-      showRegisterTab.classList.add('primary');
-      showSignInTab.classList.remove('primary');
-      loginMsg.textContent = '';
-    };
-
-    registerBtn.onclick = async () => {
-      const uname = sanitizeUsername(regUserInput.value);
-      const pin = regPinInput.value.trim();
-      const confirm = regPinConfirm.value.trim();
-
-      if (uname.length < 3) {
-        loginMsg.textContent = 'Username must be at least 3 letters/numbers.';
-        return;
-      }
-      if (uname === 'admin') {
-        loginMsg.textContent = 'Username "admin" is reserved.';
-        return;
-      }
-      if (getBannedList().includes(uname)) {
-        loginMsg.textContent = 'This username has been removed by the admin.';
-        return;
-      }
-      if (pin.length < 4) {
-        loginMsg.textContent = 'Passcode must be at least 4 characters.';
-        return;
-      }
-      if (pin !== confirm) {
-        loginMsg.textContent = 'Passcodes do not match.';
-        return;
-      }
-
-      const cloudExisting = await fetchCloudAccount(uname);
-      const users = getUsersMap();
-      if (cloudExisting || users[uname]) {
-        loginMsg.textContent = 'Username already exists. Sign in instead.';
-        return;
-      }
-
-      users[uname] = { pin, role: 'friend', createdAt: Date.now() };
-      saveUsersMap(users);
-      await upsertCloudAccount(uname, pin);
-
-      regUserInput.value = '';
-      regPinInput.value = '';
-      regPinConfirm.value = '';
-      enterConsole({ username: uname, role: 'friend' });
-    };
-
-    async function attemptLogin() {
-      const uname = sanitizeUsername(loginUserInput.value);
-      const pin = loginPinInput.value.trim();
-      if (!uname || !pin) {
-        loginMsg.textContent = 'Enter username and passcode.';
-        return;
-      }
-      if (getBannedList().includes(uname)) {
-        loginMsg.textContent = 'Access revoked by administrator.';
-        return;
-      }
-
-      loginBtn.disabled = true;
-      loginMsg.textContent = 'Checking credentials...';
-
+    function getLocalAccounts() {
       try {
-        const users = getUsersMap();
-        const cloudAcc = await fetchCloudAccount(uname);
-
-        if (cloudAcc) {
-          if (cloudAcc.pin === pin) {
-            const role = uname === 'admin' ? 'admin' : (users[uname]?.role || 'friend');
-            users[uname] = { ...(users[uname] || { createdAt: Date.now() }), pin, role };
-            saveUsersMap(users);
-            loginMsg.textContent = '';
-            enterConsole({ username: uname, role });
-            return;
-          }
-          loginMsg.textContent = 'Invalid username or passcode.';
-          return;
-        }
-
-        // First-time setup: seed default admin PIN into cloud if signing in with 2026
-        if (uname === 'admin' && pin === '2026') {
-          users.admin = { ...(users.admin || { createdAt: Date.now() }), pin: '2026', role: 'admin' };
-          saveUsersMap(users);
-          await upsertCloudAccount('admin', '2026');
-          loginMsg.textContent = '';
-          enterConsole({ username: 'admin', role: 'admin' });
-          return;
-        }
-
-        // Fallback to localStorage if offline / cloud unreachable
-        if (!sb && users[uname] && users[uname].pin === pin) {
-          loginMsg.textContent = '';
-          enterConsole({ username: uname, role: users[uname].role || 'friend' });
-          return;
-        }
-
-        loginMsg.textContent = 'Invalid username or passcode.';
-      } finally {
-        loginBtn.disabled = false;
+        return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY)) || { admin: "1234" };
+      } catch {
+        return { admin: "1234" };
       }
     }
 
-    loginBtn.onclick = attemptLogin;
-    loginPinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') attemptLogin(); });
-
-    function clearViewerGrid() {
-      for (const item of activeCams.values()) {
-        if (item.rec && item.rec.state === 'recording') item.rec.stop();
-        if (item.isLocal && item.stream) item.stream.getTracks().forEach((t) => t.stop());
-        if (item.peer) item.peer.destroy();
-      }
-      activeCams.clear();
-      gridEl.innerHTML = '';
+    function saveLocalAccounts(acc) {
+      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(acc));
     }
 
-    function forceSignOut(reason) {
-      stopCameraHost();
-      clearViewerGrid();
-      if (telemetryTimer) { clearInterval(telemetryTimer); telemetryTimer = null; }
-      if (telemetryPeer) { telemetryPeer.destroy(); telemetryPeer = null; }
-      if (adminHubPeer) { adminHubPeer.destroy(); adminHubPeer = null; }
-      activeUserHubConn = null;
-      sessionStorage.removeItem(SESSION_USER_KEY);
+    function getDeviceSummary() {
+      const ua = navigator.userAgent;
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
+      return (isMobile ? "Mobile" : "PC") + " · " + navigator.platform;
+    }
+
+    async function pullCloudAccounts() {
+      const { data, error } = await sb.from("campanel_accounts").select("username, pin");
+      if (error) {
+        document.getElementById("syncBadge").textContent = "Sync: Local fallback";
+        return getLocalAccounts();
+      }
+      const merged = getLocalAccounts();
+      for (const row of data || []) {
+        if (row.username) merged[row.username] = row.pin;
+      }
+      saveLocalAccounts(merged);
+      document.getElementById("syncBadge").textContent = "Sync: Supabase Connected";
+      return merged;
+    }
+
+    async function pushAccountToCloud(username, pin) {
+      const acc = getLocalAccounts();
+      acc[username] = pin;
+      saveLocalAccounts(acc);
+      const { error } = await sb
+        .from("campanel_accounts")
+        .upsert({ username, pin, updated_at: new Date().toISOString() }, { onConflict: "username" });
+      if (error) {
+        document.getElementById("syncBadge").textContent = "Sync: Pending (" + error.message + ")";
+        return false;
+      }
+      document.getElementById("syncBadge").textContent = "Sync: Saved to Supabase";
+      return true;
+    }
+
+    async function sendHeartbeat() {
+      if (!currentUser) return;
+      await sb.from("campanel_sessions").upsert({
+        session_id: SESSION_ID,
+        username: currentUser,
+        device_label: getDeviceSummary(),
+        last_seen: new Date().toISOString()
+      });
+      await refreshAdminTable();
+    }
+
+    async function refreshAdminTable() {
+      const acc = await pullCloudAccounts();
+      let sessions = [];
+      const { data: sessData } = await sb
+        .from("campanel_sessions")
+        .select("username, device_label, last_seen")
+        .order("last_seen", { ascending: false });
+      if (sessData) sessions = sessData;
+
+      const tbody = document.getElementById("accountsTableBody");
+      tbody.innerHTML = "";
+      Object.entries(acc).forEach(([user, pin]) => {
+        const latestSess = sessions.find((s) => s.username === user);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${escapeHtml(user)}</td><td>${escapeHtml(pin)}</td><td>${escapeHtml(latestSess ? latestSess.device_label : "—")}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    async function login() {
+      const u = document.getElementById("loginUser").value.trim();
+      const p = document.getElementById("loginPin").value;
+      const acc = await pullCloudAccounts();
+      if (!u || !p) {
+        document.getElementById("loginMsg").textContent = "Enter both username and PIN/password.";
+        return;
+      }
+      if (acc[u] === p) {
+        currentUser = u;
+        enterApp();
+      } else {
+        document.getElementById("loginMsg").textContent = "Invalid username or PIN/password.";
+      }
+    }
+
+    async function registerAccount() {
+      const u = document.getElementById("regUser").value.trim();
+      const p = document.getElementById("regPin").value;
+      if (!u || !p) {
+        document.getElementById("regMsg").textContent = "Enter username and PIN/password.";
+        return;
+      }
+      const ok = await pushAccountToCloud(u, p);
+      document.getElementById("regMsg").textContent = ok
+        ? "Account created and synced to Supabase."
+        : "Saved locally; cloud sync pending.";
+    }
+
+    async function updateAdminPin() {
+      const newPin = document.getElementById("newAdminPin").value;
+      if (!newPin) {
+        document.getElementById("adminMsg").textContent = "Enter a new admin PIN.";
+        return;
+      }
+      const ok = await pushAccountToCloud("admin", newPin);
+      document.getElementById("adminMsg").textContent = ok
+        ? "Admin PIN updated and synced."
+        : "Admin PIN updated locally (cloud sync pending).";
+      await refreshAdminTable();
+    }
+
+    function enterApp() {
+      document.getElementById("authCard").classList.add("hidden");
+      document.getElementById("appSection").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("activeUserLabel").textContent = "Signed in: " + currentUser;
+
+      const savedCam = JSON.parse(localStorage.getItem(LOCAL_CAM_KEY) || "{}");
+      if (savedCam.url) document.getElementById("camUrlInput").value = savedCam.url;
+      if (savedCam.mode) document.getElementById("camModeInput").value = savedCam.mode;
+      if (savedCam.url) applyCameraStream();
+
+      sendHeartbeat();
+      heartbeatTimer = setInterval(sendHeartbeat, 10000);
+    }
+
+    function logout() {
       currentUser = null;
-      freezeOverlay.classList.remove('active');
-      appScreen.classList.add('hidden');
-      loginScreen.classList.remove('hidden');
-      loginPinInput.value = '';
-      if (reason) loginMsg.textContent = reason;
+      clearInterval(heartbeatTimer);
+      clearInterval(snapshotTimer);
+      document.getElementById("appSection").classList.add("hidden");
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("authCard").classList.remove("hidden");
+      document.getElementById("activeUserLabel").textContent = "Signed out";
     }
 
-    logoutBtn.onclick = () => forceSignOut('Signed out.');
+    function applyCameraStream() {
+      const url = document.getElementById("camUrlInput").value.trim();
+      const mode = document.getElementById("camModeInput").value;
+      clearInterval(snapshotTimer);
 
-    function renderAdminTable() {
-      if (!currentUser || currentUser.role !== 'admin') return;
-      const users = getUsersMap();
-      const banned = getBannedList();
-      const allUsernames = new Set([...Object.keys(users), ...Array.from(livePresence.keys())]);
+      const img = document.getElementById("camImg");
+      const vid = document.getElementById("camVideo");
+      const ifr = document.getElementById("camIframe");
+      const ph = document.getElementById("camPlaceholder");
 
-      adminUsersTable.innerHTML = '';
-      allUsernames.forEach((uname) => {
-        if (banned.includes(uname) && !livePresence.has(uname)) return;
-        const pres = livePresence.get(uname);
-        const isSelf = uname === 'admin';
-        const isOnline = isSelf || (pres && (Date.now() - pres.lastSeen < 25000));
-        const osText = isSelf ? LOCAL_OS : (pres?.os || '—');
-        const batText = isSelf ? batteryLabel : (pres?.battery || '—');
-        const liveCount = isSelf ? (peerHost ? 1 : 0) : (pres?.liveTransmitting ? 1 : 0);
-        const savedCount = isSelf ? activeCams.size : (pres?.savedCount ?? 0);
-        const lastSeenText = isSelf
-          ? 'Active now'
-          : (pres ? new Date(pres.lastSeen).toLocaleTimeString(undefined, { hour12: false }) : 'Offline');
+      img.classList.add("hidden");
+      vid.classList.add("hidden");
+      ifr.classList.add("hidden");
+      ph.classList.add("hidden");
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><strong>${uname}</strong> ${isSelf ? '<span class="badge">Admin</span>' : ''}</td>
-          <td><span class="badge ${isOnline ? 'online' : 'offline'}">${isOnline ? 'Connected' : 'Offline'}</span></td>
-          <td>${osText}</td>
-          <td class="mono">${batText}</td>
-          <td class="mono">${liveCount} live / ${savedCount} in panel</td>
-          <td class="mono muted">${lastSeenText}</td>
-          <td>
-            ${!isSelf ? `<button class="danger" data-remove="${uname}" style="padding:4px 8px;font-size:0.78rem;">Remove Account</button>` : '<span class="muted">Protected</span>'}
-          </td>
-        `;
-        const remBtn = tr.querySelector('[data-remove]');
-        if (remBtn) remBtn.onclick = () => removeUserAccount(uname);
-        adminUsersTable.appendChild(tr);
-      });
-    }
-
-    async function removeUserAccount(uname) {
-      if (!uname || uname === 'admin') return;
-      const users = getUsersMap();
-      delete users[uname];
-      saveUsersMap(users);
-      await deleteCloudAccount(uname);
-
-      const banned = getBannedList();
-      banned.push(uname);
-      saveBannedList(banned);
-
-      const pres = livePresence.get(uname);
-      if (pres && pres.conn && pres.conn.open) {
-        try { pres.conn.send({ type: 'account_removed', username: uname }); } catch (_) {}
-      }
-      livePresence.delete(uname);
-      renderAdminTable();
-      addLog(`Admin removed account "${uname}"`);
-    }
-
-    adminAddUserBtn.onclick = async () => {
-      const uname = sanitizeUsername(adminNewUser.value);
-      const pin = adminNewPin.value.trim();
-      if (uname.length < 3 || pin.length < 4) {
-        alert('Username must be at least 3 characters and PIN at least 4 characters.');
+      if (!url) {
+        ph.classList.remove("hidden");
+        ph.textContent = "Please enter a camera URL.";
         return;
       }
-      const banned = getBannedList().filter((b) => b !== uname);
-      saveBannedList(banned);
 
-      const users = getUsersMap();
-      users[uname] = { pin, role: uname === 'admin' ? 'admin' : 'friend', createdAt: Date.now() };
-      saveUsersMap(users);
-      await upsertCloudAccount(uname, pin);
+      localStorage.setItem(LOCAL_CAM_KEY, JSON.stringify({ url, mode }));
 
-      adminNewUser.value = '';
-      adminNewPin.value = '';
-      renderAdminTable();
-      addLog(`Admin added/updated user "${uname}"`);
-    };
-
-    function startAdminHub() {
-      if (adminHubPeer) adminHubPeer.destroy();
-      adminHubPeer = new Peer(ADMIN_HUB_ID);
-
-      adminHubPeer.on('open', () => {
-        adminHubStatus.textContent = 'Admin Hub: Online';
-        adminHubStatus.classList.add('online');
-      });
-
-      adminHubPeer.on('connection', (conn) => {
-        conn.on('data', (msg) => {
-          if (!msg || msg.type !== 'heartbeat') return;
-          const uname = sanitizeUsername(msg.username);
-          if (!uname) return;
-
-          if (getBannedList().includes(uname)) {
-            try { conn.send({ type: 'account_removed', username: uname }); } catch (_) {}
-            return;
-          }
-
-          const users = getUsersMap();
-          if (!users[uname]) {
-            users[uname] = { pin: '****', role: 'friend', createdAt: Date.now() };
-            saveUsersMap(users);
-          }
-
-          livePresence.set(uname, {
-            online: true,
-            os: msg.os || 'Device',
-            battery: msg.battery || 'N/A',
-            liveTransmitting: Boolean(msg.liveTransmitting),
-            savedCount: Number(msg.savedCount) || 0,
-            lastSeen: Date.now(),
-            conn
-          });
-          renderAdminTable();
-        });
-      });
-
-      adminHubPeer.on('error', () => {
-        adminHubStatus.textContent = 'Admin Hub: Standby';
-      });
-    }
-
-    function startUserTelemetry() {
-      if (telemetryPeer) telemetryPeer.destroy();
-      if (telemetryTimer) clearInterval(telemetryTimer);
-      if (!currentUser || currentUser.role === 'admin') return;
-
-      telemetryPeer = new Peer();
-
-      function sendPing() {
-        if (!currentUser) return;
-        const payload = {
-          type: 'heartbeat',
-          username: currentUser.username,
-          os: LOCAL_OS,
-          battery: batteryLabel,
-          liveTransmitting: Boolean(peerHost),
-          savedCount: activeCams.size
-        };
-        if (activeUserHubConn && activeUserHubConn.open) {
-          try { activeUserHubConn.send(payload); } catch (_) {}
-        } else if (telemetryPeer && !telemetryPeer.destroyed) {
-          activeUserHubConn = telemetryPeer.connect(ADMIN_HUB_ID);
-          activeUserHubConn.on('open', () => {
-            try { activeUserHubConn.send(payload); } catch (_) {}
-          });
-          activeUserHubConn.on('data', (msg) => {
-            if (!msg) return;
-            if (msg.type === 'account_removed' && msg.username === currentUser.username) {
-              const banned = getBannedList();
-              banned.push(currentUser.username);
-              saveBannedList(banned);
-              const users = getUsersMap();
-              delete users[currentUser.username];
-              saveUsersMap(users);
-              forceSignOut('Your account was removed by the administrator.');
-            } else if (msg.type === 'system_freeze') {
-              isFrozen = true;
-              applyFreezeUI();
-            } else if (msg.type === 'system_unfreeze') {
-              isFrozen = false;
-              applyFreezeUI();
-            } else if (msg.type === 'force_low_quality') {
-              qualitySelect.value = 'low';
-              saveCamConfig();
-              if (rawStream) openCameraTrack(lensSelect.value || '').catch(() => {});
-            }
-          });
-        }
-      }
-
-      telemetryPeer.on('open', () => {
-        sendPing();
-        telemetryTimer = setInterval(sendPing, 8000);
-      });
-    }
-
-    function showMainSection(sectionName) {
-      camSection.classList.toggle('hidden', sectionName !== 'cam');
-      viewSection.classList.toggle('hidden', sectionName !== 'view');
-      adminSection.classList.toggle('hidden', sectionName !== 'admin');
-
-      tabCam.classList.toggle('primary', sectionName === 'cam');
-      tabView.classList.toggle('primary', sectionName === 'view');
-      adminSectionTab.classList.toggle('primary', sectionName === 'admin');
-
-      if (sectionName === 'view') restoreSavedCams();
-      if (sectionName === 'admin') renderAdminTable();
-    }
-
-    adminSectionTab.onclick = () => showMainSection('admin');
-    tabCam.onclick = () => showMainSection('cam');
-    tabView.onclick = () => showMainSection('view');
-
-    function enterConsole(userObj) {
-      currentUser = userObj;
-      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
-      loginScreen.classList.add('hidden');
-      appScreen.classList.remove('hidden');
-
-      activeUserBadge.textContent = `User: ${userObj.username}`;
-      camOwnerLabel.textContent = userObj.username;
-      viewOwnerLabel.textContent = userObj.username;
-
-      const isAdmin = userObj.role === 'admin';
-      adminSectionTab.classList.toggle('hidden', !isAdmin);
-
-      loadSavedCamConfig();
-      clearViewerGrid();
-      showMainSection('view');
-
-      if (isAdmin) {
-        startAdminHub();
-        renderAdminTable();
-      } else {
-        startUserTelemetry();
-      }
-      applyFreezeUI();
-      addLog(`Signed in (${userObj.role})`);
-    }
-
-    try {
-      const savedSession = JSON.parse(sessionStorage.getItem(SESSION_USER_KEY) || 'null');
-      const users = getUsersMap();
-      if (savedSession && savedSession.username && users[savedSession.username] && !getBannedList().includes(savedSession.username)) {
-        enterConsole({ username: savedSession.username, role: users[savedSession.username].role || 'friend' });
-      }
-    } catch (_) {}
-
-    function beep() {
-      if (!beepOnEl.checked || isFrozen) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = 840;
-        gain.gain.value = 0.1;
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        setTimeout(() => { osc.stop(); ctx.close(); }, 200);
-      } catch (_) {}
-    }
-
-    blackoutBtn.onclick = () => blackoutEl.classList.add('active');
-    exitBlackoutBtn.onclick = () => blackoutEl.classList.remove('active');
-
-    function getActivePreset() {
-      return QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS.balanced;
-    }
-
-    function buildLensPayload() {
-      const list = [{ id: '', label: 'Auto Rear Lens' }];
-      availableLenses.forEach((dev, idx) => {
-        const rawLabel = dev.label || `Camera Lens ${idx + 1}`;
-        const niceLabel = /ultra\s*wide|0\.5|0\.6/i.test(rawLabel) ? `Ultrawide — ${rawLabel}` : rawLabel;
-        list.push({ id: dev.deviceId, label: niceLabel });
-      });
-      if (availableLenses.length <= 1) {
-        list.push({ id: 'preset:ultrawide', label: 'Rear Wide / 0.5x Zoom' });
-        list.push({ id: 'preset:front', label: 'Front Camera' });
-      }
-      return list;
-    }
-
-    function broadcastMeta() {
-      const preset = getActivePreset();
-      const payload = {
-        type: 'lenses',
-        os: LOCAL_OS,
-        battery: batteryLabel,
-        batteryPct: batteryPct,
-        batteryCharging: batteryCharging,
-        camId: activeHostShortId || camIdEl.value.trim(),
-        quality: qualitySelect.value,
-        qualityLabel: preset.label,
-        mountAngle: Number(mountAngleSelect.value) || 0,
-        lenses: buildLensPayload()
-      };
-      for (const conn of viewerConns) {
-        if (conn && conn.open) {
-          try { conn.send(payload); } catch (_) {}
-        }
-      }
-    }
-
-    async function refreshLensList(alreadyHasStream) {
-      try {
-        let tempStream = null;
-        if (!alreadyHasStream) {
-          tempStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        }
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        availableLenses = devices.filter((d) => d.kind === 'videoinput');
-        const prevVal = lensSelect.value;
-        lensSelect.innerHTML = '';
-
-        buildLensPayload().forEach((item) => {
-          const opt = document.createElement('option');
-          opt.value = item.id;
-          opt.textContent = item.label;
-          lensSelect.appendChild(opt);
-        });
-
-        if (Array.from(lensSelect.options).some((o) => o.value === prevVal)) {
-          lensSelect.value = prevVal;
-        }
-        if (tempStream) tempStream.getTracks().forEach((t) => t.stop());
-        broadcastMeta();
-        camStateEl.textContent = `Detected ${availableLenses.length} lens(es) on ${LOCAL_OS} — Battery: ${batteryLabel}.`;
-      } catch (err) {
-        camStateEl.textContent = `Lens scan note: ${err.message}`;
-      }
-    }
-
-    scanLensesBtn.onclick = () => refreshLensList(Boolean(rawStream));
-
-    async function getStreamForLensAndQuality(selection, preset) {
-      const vidBase = {
-        width: preset.width,
-        height: preset.height,
-        frameRate: preset.frameRate
-      };
-      const attempts = [];
-      if (selection === 'preset:front') {
-        attempts.push({ video: { ...vidBase, facingMode: { ideal: 'user' } }, audio: true });
-        attempts.push({ video: { facingMode: 'user' }, audio: true });
-      } else if (selection === 'preset:ultrawide') {
-        attempts.push({ video: { ...vidBase, facingMode: { ideal: 'environment' } }, audio: true });
-        attempts.push({ video: { facingMode: 'environment' }, audio: true });
-      } else if (selection) {
-        attempts.push({ video: { ...vidBase, deviceId: { ideal: selection } }, audio: true });
-        attempts.push({ video: { deviceId: { ideal: selection } }, audio: true });
-      }
-      attempts.push({ video: { ...vidBase, facingMode: { ideal: 'environment' } }, audio: true });
-      attempts.push({ video: { facingMode: 'environment' }, audio: true });
-      attempts.push({ video: true, audio: false });
-
-      let lastErr = null;
-      for (const constraints of attempts) {
-        try {
-          return await navigator.mediaDevices.getUserMedia(constraints);
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('Unable to open camera');
-    }
-
-    function replaceOutgoingVideoTrack(newTrack) {
-      if (!newTrack) return;
-      for (const call of activeCalls) {
-        try {
-          const pc = call.peerConnection;
-          if (!pc) continue;
-          const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
-          if (sender && sender.replaceTrack) {
-            sender.replaceTrack(newTrack).catch(() => {});
-          }
-        } catch (_) {}
-      }
-    }
-
-    async function openCameraTrack(selection) {
-      const preset = getActivePreset();
-      if (rawStream) {
-        rawStream.getTracks().forEach((t) => t.stop());
-      }
-      rawStream = await getStreamForLensAndQuality(selection || '', preset);
-      const vTrack = rawStream.getVideoTracks()[0];
-
-      if (vTrack && vTrack.applyConstraints) {
-        try {
-          await vTrack.applyConstraints({
-            width: preset.width,
-            height: preset.height,
-            frameRate: preset.frameRate
-          });
-        } catch (_) {}
-
-        if (selection === 'preset:ultrawide' && vTrack.getCapabilities) {
-          try {
-            const caps = vTrack.getCapabilities();
-            if (caps && 'zoom' in caps && caps.zoom.min < 1) {
-              await vTrack.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
-            }
-          } catch (_) {}
-        }
-      }
-
-      const hiddenVid = document.createElement('video');
-      hiddenVid.srcObject = rawStream;
-      hiddenVid.muted = true;
-      hiddenVid.playsInline = true;
-      await hiddenVid.play().catch(() => {});
-
-      const srcW = hiddenVid.videoWidth || 1280;
-      const srcH = hiddenVid.videoHeight || 720;
-      const angle = Number(mountAngleSelect.value) || 0;
-      const swapped = angle === 90 || angle === 270;
-
-      stampCanvas.width = swapped ? srcH : srcW;
-      stampCanvas.height = swapped ? srcW : srcH;
-
-      if (stampTimer) clearInterval(stampTimer);
-      const intervalMs = Math.max(16, Math.round(1000 / (preset.stampFps || 15)));
-      stampTimer = setInterval(() => {
-        if (hiddenVid.readyState < 2) return;
-        const deg = Number(mountAngleSelect.value) || 0;
-        const isSwap = deg === 90 || deg === 270;
-        const cw = isSwap ? (hiddenVid.videoHeight || 720) : (hiddenVid.videoWidth || 1280);
-        const ch = isSwap ? (hiddenVid.videoWidth || 1280) : (hiddenVid.videoHeight || 720);
-        if (stampCanvas.width !== cw) stampCanvas.width = cw;
-        if (stampCanvas.height !== ch) stampCanvas.height = ch;
-
-        stampCtx.save();
-        stampCtx.clearRect(0, 0, cw, ch);
-        stampCtx.translate(cw / 2, ch / 2);
-        stampCtx.rotate((deg * Math.PI) / 180);
-        const drawW = isSwap ? ch : cw;
-        const drawH = isSwap ? cw : ch;
-        stampCtx.drawImage(hiddenVid, -drawW / 2, -drawH / 2, drawW, drawH);
-        stampCtx.restore();
-
-        const ownerName = currentUser ? currentUser.username : 'user';
-        const batTag = batteryLabel !== 'N/A' ? ` | Bat ${batteryLabel}` : '';
-        const labelText = formatDateTimeStamp(`${ownerName}/${activeHostShortId || camIdEl.value.trim()} (${LOCAL_OS}${batTag}) [${preset.label}]`);
-        previewStamp.textContent = labelText;
-
-        stampCtx.fillStyle = 'rgba(8, 11, 18, 0.78)';
-        stampCtx.font = '600 15px ui-monospace, monospace';
-        const metrics = stampCtx.measureText(labelText);
-        stampCtx.fillRect(10, ch - 34, metrics.width + 18, 24);
-        stampCtx.fillStyle = '#f8fafc';
-        stampCtx.fillText(labelText, 19, ch - 17);
-      }, intervalMs);
-
-      const nextStream = stampCanvas.captureStream ? stampCanvas.captureStream(preset.stampFps || 15) : rawStream;
-      if (nextStream !== rawStream) {
-        rawStream.getAudioTracks().forEach((a) => nextStream.addTrack(a));
-      }
-      stampedStream = nextStream;
-      previewEl.srcObject = stampedStream;
-      replaceOutgoingVideoTrack(stampedStream.getVideoTracks()[0]);
-    }
-
-    lensSelect.onchange = async () => {
-      try {
-        await openCameraTrack(lensSelect.value);
-        broadcastMeta();
-      } catch (err) {
-        camStateEl.textContent = `Lens switch fallback: ${err.message}`;
-      }
-    };
-
-    qualitySelect.onchange = async () => {
-      saveCamConfig();
-      if (rawStream) await openCameraTrack(lensSelect.value);
-      broadcastMeta();
-    };
-
-    mountAngleSelect.onchange = async () => {
-      saveCamConfig();
-      if (rawStream) await openCameraTrack(lensSelect.value);
-      broadcastMeta();
-    };
-
-    function getHostCfgKey() {
-      const uname = currentUser ? currentUser.username : 'guest';
-      return `campanel_host_cfg_v4_${uname}`;
-    }
-
-    function saveCamConfig() {
-      localStorage.setItem(getHostCfgKey(), JSON.stringify({
-        id: camIdEl.value.trim(),
-        pin: camPinEl.value.trim(),
-        quality: qualitySelect.value,
-        angle: Number(mountAngleSelect.value) || 0
-      }));
-    }
-
-    function loadSavedCamConfig() {
-      try {
-        const cfg = JSON.parse(localStorage.getItem(getHostCfgKey()) || 'null');
-        if (cfg) {
-          if (cfg.id) camIdEl.value = cfg.id;
-          if (cfg.pin) camPinEl.value = cfg.pin;
-          if (cfg.quality && QUALITY_PRESETS[cfg.quality]) qualitySelect.value = cfg.quality;
-          if (typeof cfg.angle === 'number') mountAngleSelect.value = String(cfg.angle);
-        }
-      } catch (_) {}
-    }
-
-    function registerHostPeer(baseShortId, pin) {
-      if (peerHost) peerHost.destroy();
-      const shortCandidate = idRetryCount === 0
-        ? baseShortId
-        : `${baseShortId}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const fullScopedId = buildScopedPeerId(currentUser.username, shortCandidate);
-
-      peerHost = new Peer(fullScopedId);
-
-      peerHost.on('open', () => {
-        activeHostShortId = shortCandidate;
-        idRetryCount = 0;
-        const pLabel = getActivePreset().label;
-        camStateEl.textContent = `Private Stream Live (${currentUser.username}/${shortCandidate}) — ${pLabel}, ${mountAngleSelect.value}°, Bat: ${batteryLabel}`;
-        startCamBtn.disabled = true;
-        stopCamBtn.disabled = false;
-        blackoutBtn.disabled = false;
-        broadcastMeta();
-        if (currentUser.role === 'admin') renderAdminTable();
-      });
-
-      peerHost.on('connection', (conn) => {
-        conn.on('data', async (data) => {
-          if (!data) return;
-          if (data.type === 'auth') {
-            if (data.pin === pin && data.owner === currentUser.username) {
-              viewerConns.add(conn);
-              const call = peerHost.call(conn.peer, stampedStream);
-              activeCalls.add(call);
-              call.on('close', () => activeCalls.delete(call));
-              const preset = getActivePreset();
-              conn.send({
-                type: 'lenses',
-                os: LOCAL_OS,
-                battery: batteryLabel,
-                batteryPct: batteryPct,
-                batteryCharging: batteryCharging,
-                camId: activeHostShortId,
-                quality: qualitySelect.value,
-                qualityLabel: preset.label,
-                mountAngle: Number(mountAngleSelect.value) || 0,
-                lenses: buildLensPayload()
-              });
-            } else {
-              conn.close();
-            }
-          } else if (viewerConns.has(conn)) {
-            if (data.type === 'switch_lens') {
-              lensSelect.value = data.deviceId || '';
-              await openCameraTrack(data.deviceId || '');
-              broadcastMeta();
-            } else if (data.type === 'set_quality' && QUALITY_PRESETS[data.quality]) {
-              qualitySelect.value = data.quality;
-              saveCamConfig();
-              await openCameraTrack(lensSelect.value || '');
-              const pLabel = getActivePreset().label;
-              camStateEl.textContent = `Private Stream Live (${currentUser.username}/${activeHostShortId}) — ${pLabel}, ${mountAngleSelect.value}°, Bat: ${batteryLabel}`;
-              broadcastMeta();
-            }
-          }
-        });
-        conn.on('close', () => viewerConns.delete(conn));
-      });
-
-      peerHost.on('error', (err) => {
-        if (err && err.type === 'unavailable-id' && idRetryCount < 3) {
-          idRetryCount++;
-          const fallbackShort = `${baseShortId}-${Math.floor(1000 + Math.random() * 9000)}`;
-          camIdEl.value = fallbackShort;
-          camStateEl.textContent = `ID busy — retrying as "${fallbackShort}"...`;
-          setTimeout(() => registerHostPeer(baseShortId, pin), 400);
-        } else {
-          camStateEl.textContent = `Peer status: ${err ? err.type : 'error'}`;
-        }
-      });
-    }
-
-    startCamBtn.onclick = async () => {
-      if (isFrozen) {
-        alert('System is currently frozen. Unfreeze first.');
+      if (url.toLowerCase().startsWith("rtsp://")) {
+        ph.classList.remove("hidden");
+        ph.textContent = "Browsers cannot open rtsp:// URLs directly. Bridge it with go2rtc or MediaMTX and paste the WebRTC/MJPEG/HLS URL here.";
         return;
       }
-      const baseShortId = camIdEl.value.trim();
-      const pin = camPinEl.value.trim();
-      if (!baseShortId || !pin) return alert('Enter Camera Name and Stream PIN.');
-      saveCamConfig();
-      idRetryCount = 0;
 
-      try {
-        await openCameraTrack(lensSelect.value || '');
-        await refreshLensList(true);
-
-        if ('wakeLock' in navigator) {
-          try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
-        }
-
-        registerHostPeer(baseShortId, pin);
-      } catch (err) {
-        camStateEl.textContent = `Camera error: ${err.message}`;
-      }
-    };
-
-    stopCamBtn.onclick = () => {
-      stopCameraHost();
-      if (currentUser && currentUser.role === 'admin') renderAdminTable();
-    };
-
-    function getUserPanelKey() {
-      const uname = currentUser ? currentUser.username : 'guest';
-      return `campanel_panel_v6_${uname}`;
-    }
-
-    function saveCamList() {
-      const list = Array.from(activeCams.values())
-        .filter((c) => !c.isLocal)
-        .map((c) => ({ id: c.id, pin: c.pin, rot: c.rotDeg || 0, quality: c.quality || 'balanced' }));
-      localStorage.setItem(getUserPanelKey(), JSON.stringify(list));
-      if (currentUser && currentUser.role === 'admin') renderAdminTable();
-    }
-
-    function restoreSavedCams() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(getUserPanelKey()) || '[]');
-        saved.forEach((c) => {
-          if (!activeCams.has(c.id)) addCameraTile(c.id, c.pin, false, c.rot || 0, c.quality || 'balanced');
-        });
-      } catch (_) {}
-    }
-
-    function applyTileRotation(item, deg) {
-      item.rotDeg = ((deg % 360) + 360) % 360;
-      const isSide = item.rotDeg === 90 || item.rotDeg === 270;
-      const scale = isSide ? '0.68' : '1';
-      item.videoEl.style.transform = `rotate(${item.rotDeg}deg) scale(${scale})`;
-      if (item.rotBtn) item.rotBtn.textContent = `Rotate (${item.rotDeg}°)`;
-      saveCamList();
-    }
-
-    function startRec(item) {
-      if (isFrozen || !item.stream || (item.rec && item.rec.state === 'recording')) return;
-      try {
-        item.chunks = [];
-        const rec = new MediaRecorder(item.stream);
-        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) item.chunks.push(e.data); };
-        rec.onstop = () => {
-          if (!item.chunks.length) return;
-          const mime = rec.mimeType || 'video/webm';
-          const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-          const blob = new Blob(item.chunks, { type: mime });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${currentUser.username}-${item.id}-${Date.now()}.${ext}`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 4000);
+      if (mode === "mjpeg") {
+        img.src = url;
+        img.classList.remove("hidden");
+        document.getElementById("camStatus").textContent = "Streaming via MJPEG/image: " + url;
+      } else if (mode === "snapshot") {
+        const refreshSnap = () => {
+          const sep = url.includes("?") ? "&" : "?";
+          img.src = url + sep + "_t=" + Date.now();
         };
-        rec.start();
-        item.rec = rec;
-        item.recBtn.textContent = 'Stop Rec';
-        addLog(`Recording ${item.id}`);
-      } catch (err) {
-        addLog(`Recording error on ${item.id}: ${err.message}`);
+        refreshSnap();
+        img.classList.remove("hidden");
+        snapshotTimer = setInterval(refreshSnap, 2000);
+        document.getElementById("camStatus").textContent = "Refreshing snapshot every 2s: " + url;
+      } else if (mode === "video") {
+        vid.src = url;
+        vid.classList.remove("hidden");
+        document.getElementById("camStatus").textContent = "Loading video stream: " + url;
+      } else if (mode === "embed") {
+        ifr.src = url;
+        ifr.classList.remove("hidden");
+        document.getElementById("camStatus").textContent = "Embedded stream view: " + url;
       }
     }
 
-    function stopRec(item) {
-      if (item.rec && item.rec.state === 'recording') {
-        item.rec.stop();
-        item.recBtn.textContent = 'Record';
-        addLog(`Saved clip for ${item.id}`);
+    function captureSnapshot() {
+      const img = document.getElementById("camImg");
+      if (img.classList.contains("hidden") || !img.complete) {
+        document.getElementById("camStatus").textContent = "Snapshot download works on active MJPEG/image streams.";
+        return;
+      }
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || 640;
+        canvas.height = img.naturalHeight || 480;
+        canvas.getContext("2d").drawImage(img, 0, 0);
+        const link = document.createElement("a");
+        link.download = "campanel_snapshot_" + Date.now() + ".png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      } catch {
+        document.getElementById("camStatus").textContent = "Camera server blocked canvas read (CORS); open image directly to save.";
       }
     }
 
-    function updateTileBatteryBadge(item, batStr, pct, charging) {
-      if (!item || !item.batBadge || typeof batStr !== 'string') return;
-      item.batBadge.textContent = `Bat: ${batStr}`;
-      item.batBadge.classList.toggle('online', Boolean(charging));
-      item.batBadge.classList.toggle('bat-low', !charging && typeof pct === 'number' && pct <= 20);
-    }
-
-    function connectTilePeer(item) {
-      if (item.isLocal || !currentUser || isFrozen) return;
-      if (item.peer) item.peer.destroy();
-      const peer = new Peer();
-      item.peer = peer;
-      const scopedTargetId = buildScopedPeerId(currentUser.username, item.id);
-
-      peer.on('open', () => {
-        const conn = peer.connect(scopedTargetId);
-        item.conn = conn;
-        conn.on('open', () => {
-          conn.send({ type: 'auth', pin: item.pin, owner: currentUser.username });
-          if (item.quality && QUALITY_PRESETS[item.quality]) {
-            conn.send({ type: 'set_quality', quality: item.quality });
-          }
-        });
-        conn.on('data', (msg) => {
-          if (!msg) return;
-          if (msg.os && item.osBadge) item.osBadge.textContent = msg.os;
-          if (typeof msg.battery === 'string') {
-            updateTileBatteryBadge(item, msg.battery, msg.batteryPct, msg.batteryCharging);
-          }
-          if (msg.quality && QUALITY_PRESETS[msg.quality]) {
-            item.quality = msg.quality;
-            if (item.qualSel) item.qualSel.value = msg.quality;
-          }
-          if (typeof msg.mountAngle === 'number' && !item.userRotated) {
-            applyTileRotation(item, msg.mountAngle);
-          }
-          if (msg.type === 'lenses' && Array.isArray(msg.lenses) && item.remoteLensSel) {
-            const prevChoice = item.remoteLensSel.value;
-            item.remoteLensSel.innerHTML = '';
-            msg.lenses.forEach((l) => {
-              const opt = document.createElement('option');
-              opt.value = l.id;
-              opt.textContent = l.label;
-              item.remoteLensSel.appendChild(opt);
-            });
-            if (Array.from(item.remoteLensSel.options).some((o) => o.value === prevChoice)) {
-              item.remoteLensSel.value = prevChoice;
-            }
-          }
-        });
-      });
-
-      peer.on('call', (call) => {
-        call.answer();
-        call.on('stream', (remoteStream) => {
-          item.stream = remoteStream;
-          item.videoEl.srcObject = remoteStream;
-          item.stEl.textContent = 'Live';
-          addLog(`Connected: ${item.id}`);
-        });
-      });
-
-      peer.on('error', (err) => {
-        item.stEl.textContent = `Retry (${err.type})`;
-      });
-    }
-
-    function addCameraTile(id, pin, isLocal, initialRot = 0, initialQuality = 'balanced') {
-      if (!id || activeCams.has(id)) return;
-
-      const tile = document.createElement('div');
-      tile.className = 'tile';
-      tile.innerHTML = `
-        <div class="row between">
-          <div>
-            <strong>${id}</strong>
-            <span class="badge" data-os>${isLocal ? LOCAL_OS : 'Unknown'}</span>
-            <span class="badge mono" data-bat>Bat: ${isLocal ? batteryLabel : '--'}</span>
-          </div>
-          <span class="muted mono" data-st>${isLocal ? 'Local' : 'Connecting...'}</span>
-        </div>
-        <div class="video-box">
-          <video autoplay playsinline ${isLocal ? 'muted' : 'controls'}></video>
-          <div class="ts-overlay mono" data-ts>${formatDateTimeStamp(id)}</div>
-        </div>
-        <div class="row" style="margin-top:8px;">
-          <button data-rot>Rotate (${initialRot}°)</button>
-          <button data-nv>Night Vision</button>
-          ${!isLocal ? `<select data-qual title="Stream Quality">
-            <option value="low" ${initialQuality === 'low' ? 'selected' : ''}>Low (480p)</option>
-            <option value="balanced" ${initialQuality === 'balanced' ? 'selected' : ''}>Balanced (720p)</option>
-            <option value="high" ${initialQuality === 'high' ? 'selected' : ''}>High (1080p30)</option>
-            <option value="ultra" ${initialQuality === 'ultra' ? 'selected' : ''}>Ultra (1080p60)</option>
-          </select>` : ''}
-        </div>
-        <div class="row">
-          ${isLocal
-            ? '<button data-flip>Flip Camera</button>'
-            : '<select data-lens><option value="">Auto Rear Lens</option><option value="preset:ultrawide">Rear Wide / 0.5x Zoom</option><option value="preset:front">Front Camera</option></select>'}
-          <button data-r>Record</button>
-          <button class="danger" data-x>Remove</button>
-        </div>
-      `;
-      gridEl.appendChild(tile);
-
-      const videoEl = tile.querySelector('video');
-      const tsEl = tile.querySelector('[data-ts]');
-      const osBadge = tile.querySelector('[data-os]');
-      const batBadge = tile.querySelector('[data-bat]');
-      const stEl = tile.querySelector('[data-st]');
-      const rotBtn = tile.querySelector('[data-rot]');
-      const nvBtn = tile.querySelector('[data-nv]');
-      const qualSel = tile.querySelector('[data-qual]');
-      const remoteLensSel = tile.querySelector('[data-lens]');
-      const flipBtn = tile.querySelector('[data-flip]');
-      const recBtn = tile.querySelector('[data-r]');
-      const remBtn = tile.querySelector('[data-x]');
-
-      const item = {
-        id, pin, isLocal, tile, videoEl, tsEl, osBadge, batBadge, stEl, rotBtn, qualSel, remoteLensSel, recBtn,
-        peer: null, conn: null, stream: null, rec: null, chunks: [],
-        prev: null, lastAlert: 0, nvOn: false, rotDeg: initialRot, userRotated: initialRot !== 0,
-        quality: initialQuality, localFacing: 'environment'
-      };
-      activeCams.set(id, item);
-      if (isLocal) {
-        updateTileBatteryBadge(item, batteryLabel, batteryPct, batteryCharging);
+    function toggleFullscreen() {
+      const stage = document.getElementById("camStage");
+      if (!document.fullscreenElement) {
+        stage.requestFullscreen?.().catch(() => {});
       } else {
-        saveCamList();
+        document.exitFullscreen?.().catch(() => {});
       }
-      applyTileRotation(item, initialRot);
-
-      rotBtn.onclick = () => {
-        item.userRotated = true;
-        applyTileRotation(item, item.rotDeg + 90);
-      };
-
-      nvBtn.onclick = () => {
-        item.nvOn = !item.nvOn;
-        videoEl.classList.toggle('night-vision', item.nvOn);
-        nvBtn.classList.toggle('active-state', item.nvOn);
-      };
-
-      if (qualSel) {
-        qualSel.onchange = () => {
-          item.quality = qualSel.value;
-          saveCamList();
-          if (item.conn && item.conn.open) {
-            item.conn.send({ type: 'set_quality', quality: item.quality });
-            item.stEl.textContent = `Quality: ${item.quality}`;
-            addLog(`Requested ${item.quality} quality on ${item.id}`);
-          }
-        };
-      }
-
-      if (isLocal && flipBtn) {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true })
-          .then((s) => {
-            item.stream = s;
-            videoEl.srcObject = s;
-            stEl.textContent = 'Live Local';
-          })
-          .catch((e) => { stEl.textContent = e.message; });
-
-        flipBtn.onclick = async () => {
-          item.localFacing = item.localFacing === 'environment' ? 'user' : 'environment';
-          if (item.stream) item.stream.getTracks().forEach((t) => t.stop());
-          try {
-            const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: item.localFacing } }, audio: true });
-            item.stream = s;
-            videoEl.srcObject = s;
-          } catch (_) {}
-        };
-      } else if (remoteLensSel) {
-        remoteLensSel.onchange = () => {
-          if (item.conn && item.conn.open) {
-            item.conn.send({ type: 'switch_lens', deviceId: remoteLensSel.value });
-            item.stEl.textContent = 'Switching Lens...';
-          }
-        };
-      }
-
-      recBtn.onclick = () => {
-        if (item.rec && item.rec.state === 'recording') stopRec(item);
-        else startRec(item);
-      };
-
-      remBtn.onclick = () => {
-        stopRec(item);
-        if (item.isLocal && item.stream) item.stream.getTracks().forEach((t) => t.stop());
-        if (item.peer) item.peer.destroy();
-        tile.remove();
-        activeCams.delete(id);
-        saveCamList();
-      };
-
-      if (!isLocal) connectTilePeer(item);
     }
 
-    setInterval(() => {
-      for (const item of activeCams.values()) {
-        if (item.tsEl) {
-          item.tsEl.textContent = formatDateTimeStamp(item.id);
-        }
-        if (item.isLocal) {
-          updateTileBatteryBadge(item, batteryLabel, batteryPct, batteryCharging);
-        }
-      }
-    }, 1000);
-
-    connectBtn.onclick = () => {
-      addCameraTile(targetIdEl.value.trim(), targetPinEl.value.trim(), false, 0, 'balanced');
-    };
-
-    localSelfCamBtn.onclick = () => {
-      const localName = `local-${Date.now().toString().slice(-4)}`;
-      addCameraTile(localName, '', true, 0, 'balanced');
-    };
-
-    setInterval(() => {
-      if (isFrozen) return;
-      for (const item of activeCams.values()) {
-        if (!item.isLocal && (!item.stream || item.videoEl.readyState === 0)) {
-          connectTilePeer(item);
-        }
-      }
-    }, 6000);
-
-    setInterval(() => {
-      if (!motionOnEl.checked || isFrozen) return;
-      const th = Math.max(2, Math.min(90, Number(threshEl.value) || 18));
-      const now = Date.now();
-
-      for (const item of activeCams.values()) {
-        if (!item.stream || item.videoEl.readyState < 2) continue;
-        mCtx.drawImage(item.videoEl, 0, 0, mCanvas.width, mCanvas.height);
-        const data = mCtx.getImageData(0, 0, mCanvas.width, mCanvas.height).data;
-
-        if (item.prev) {
-          let changed = 0;
-          const total = data.length / 4;
-          for (let i = 0; i < data.length; i += 4) {
-            const diff = Math.abs(data[i] - item.prev[i]) + Math.abs(data[i + 1] - item.prev[i + 1]) + Math.abs(data[i + 2] - item.prev[i + 2]);
-            if (diff > 60) changed++;
-          }
-          const pct = (changed / total) * 100;
-          if (pct >= th && now - item.lastAlert > 5000) {
-            item.lastAlert = now;
-            item.tile.classList.add('alert');
-            setTimeout(() => item.tile.classList.remove('alert'), 2200);
-            beep();
-            addLog(`Motion on ${item.id} (${pct.toFixed(1)}%)`);
-            if (autoRecOnEl.checked && (!item.rec || item.rec.state !== 'recording')) {
-              startRec(item);
-              setTimeout(() => stopRec(item), 10000);
-            }
-          }
-        }
-        item.prev = new Uint8ClampedArray(data);
-      }
-    }, 600);
+    pullCloudAccounts();
   </script>
 </body>
 </html>
