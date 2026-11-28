@@ -112,6 +112,7 @@
       </div>
       <div class="row">
         <span class="badge"><span id="cloudDot" class="dot"></span><span id="cloudTxt">…</span></span>
+        <span class="badge"><span id="sigDot" class="dot"></span><span id="sigTxt">live link: off</span></span>
         <button id="btnRefresh" class="sec">Refresh cloud</button>
         <button id="btnLogout" class="sec">Sign out</button>
       </div>
@@ -228,6 +229,9 @@
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun.cloudflare.com:3478" }
   ];
+  // Optional TURN relay, needed when a phone on mobile data cannot connect directly. Example:
+  // { urls: "turn:YOUR_TURN_HOST:443?transport=tcp", username: "USER", credential: "PASS" }
+  const TURN_SERVERS = [];
   const QUALITY = {
     low:    { w: 640,  h: 360,  fps: 15, br: 400000 },
     medium: { w: 1280, h: 720,  fps: 24, br: 1500000 },
@@ -574,10 +578,18 @@
   let channel = null, channelReady = false;
   const myId = rid();
 
+  function setSignal(state, text) { $("sigDot").className = "dot " + state; $("sigTxt").textContent = text; }
+  let reopenTimer = null;
+  function scheduleReopen() {
+    clearTimeout(reopenTimer);
+    reopenTimer = setTimeout(() => { if (currentUser && sb) openSignalChannel(); }, 4000);
+  }
+
   function openSignalChannel() {
     closeSignalChannel();
+    setSignal("warn", "live link: connecting…");
     if (!sb) return;
-    channel = sb.channel(LIVE_CHANNEL, { config: { broadcast: { self: false, ack: false }, presence: { key: myId } } });
+    const mine = channel = sb.channel(LIVE_CHANNEL, { config: { broadcast: { self: false, ack: false }, presence: { key: myId } } });
     channel
       .on("presence", { event: "sync" }, onPresence)
       .on("broadcast", { event: "viewer-join" },       ({ payload }) => onViewerJoin(payload))
@@ -588,9 +600,20 @@
       .on("broadcast", { event: "webrtc-ice" },        ({ payload }) => onIce(payload))
       .on("broadcast", { event: "camera-control" },    ({ payload }) => onControl(payload))
       .on("broadcast", { event: "camera-state" },      ({ payload }) => onCameraState(payload))
-      .subscribe(status => {
+      .subscribe((status, err) => {
+        if (channel !== mine) return;                 // ignore callbacks from a channel we already closed
         channelReady = status === "SUBSCRIBED";
-        if (channelReady) { if (localStream) trackPresence(); onPresence(); }
+        if (channelReady) {
+          setSignal("ok", "live link: connected");
+          if (localStream) trackPresence();
+          onPresence();
+        } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+          setSignal("bad", "live link: " + status.toLowerCase().replace("_", " ") + (err && err.message ? " (" + err.message + ")" : "") + " — retrying");
+          tiles.forEach(renderTileHead);
+          scheduleReopen();
+        } else {
+          setSignal("warn", "live link: connecting…");
+        }
       });
   }
   function closeSignalChannel() {
@@ -748,7 +771,7 @@
     const vid = p.from;
     if (peers.has(vid)) { try { peers.get(vid).close(); } catch {} peers.delete(vid); }
     castIce.delete(vid);
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS.concat(TURN_SERVERS) });
     peers.set(vid, pc); $("viewerCount").textContent = String(peers.size);
     localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
     pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: vid, candidate: e.candidate.toJSON() }); };
@@ -938,7 +961,7 @@
     e.dot.className = "dot " + (T.live ? "ok" : T.online ? "warn" : "bad");
     const res = T.state && T.state.res ? " · " + T.state.res + (T.state.fps ? " @" + T.state.fps : "") : "";
     e.stat.textContent = T.live ? "live" + res : T.online ? "connecting…" : "offline";
-    e.off.textContent = T.online ? "Connecting…" : "Camera offline";
+    e.off.textContent = T.online ? "Connecting…" : (channelReady ? "Camera offline" : "Live link not connected");
     e.off.classList.toggle("hidden", T.live);
   }
 
@@ -1009,7 +1032,7 @@
     if (T.rec) stopRecord(T);
     if (T.pc) { try { T.pc.close(); } catch {} }
     T.ice = []; T.remoteSet = false; T.live = false;
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS.concat(TURN_SERVERS) });
     T.pc = pc;
     pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: p.from, candidate: e.candidate.toJSON() }); };
     pc.ontrack = e => {
@@ -1019,7 +1042,10 @@
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-        if (T.pc === pc) { T.live = false; T.stream = null; renderTileHead(T); }
+        if (T.pc === pc) {
+          T.live = false; T.stream = null; renderTileHead(T);
+          if (pc.connectionState === "failed") wallNote(T.name + ": video could not connect over this network. Mobile data usually needs a TURN relay (see TURN_SERVERS in index.html).", "err");
+        }
       }
     };
     try {
@@ -1285,6 +1311,9 @@
     $("btnRecAll").textContent = anyRec ? "⏺ Record all" : "⏹ Stop all";
   };
   $("btnWallFull").onclick = wallFullscreen;
+  const reviveLink = () => { if (currentUser && sb && !channelReady) openSignalChannel(); };
+  window.addEventListener("online", reviveLink);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reviveLink(); });
   window.addEventListener("beforeunload", () => { try { if (localStream) send("broadcaster-stop", { camId }); } catch {} });
 
   (async function boot() {
