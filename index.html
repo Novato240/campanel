@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CamPanel — Surveillance & Cloud Sync</title>
+  <title>CamPanel — Multi-Device Live Camera & Cloud Sync</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -13,7 +13,7 @@
       --text: #eef2f7;
       --muted: #94a3b8;
       --accent: #3b82f6;
-      --accent-2: #22c55e;
+      --green: #22c55e;
       --danger: #ef4444;
       --border: rgba(255, 255, 255, 0.09);
     }
@@ -25,22 +25,12 @@
       color: var(--text);
       min-height: 100vh;
     }
-    .wrap {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 16px;
-    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
     .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card);
-      border: 1px solid var(--border);
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 12px 16px; border-radius: 12px; margin-bottom: 16px;
     }
     .brand { font-weight: 700; font-size: 1.05rem; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -50,52 +40,38 @@
       gap: 16px;
     }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
     }
     h2, h3 { margin: 0 0 12px; font-size: 1rem; }
     label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
     input, select {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      margin-bottom: 10px;
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card-2);
+      color: var(--text); margin-bottom: 10px;
     }
     button {
-      padding: 9px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
+      padding: 9px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--accent);
+      color: #fff; font-weight: 600; cursor: pointer;
     }
+    button.green { background: var(--green); color: #052e16; }
     button.secondary { background: var(--card-2); color: var(--text); }
     button.danger { background: var(--danger); }
     .status { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
-    .cam-stage {
+    .video-box {
+      background: #05070b; border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden; min-height: 260px;
+      display: flex; align-items: center; justify-content: center;
       position: relative;
-      background: #05070b;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      min-height: 260px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
     }
-    .cam-stage img, .cam-stage video, .cam-stage iframe {
-      width: 100%;
-      max-height: 520px;
-      object-fit: contain;
-      border: 0;
-      display: block;
+    video {
+      width: 100%; max-height: 520px; object-fit: contain;
+      display: block; background: #000;
+    }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 0.78rem; background: var(--card-2); border: 1px solid var(--border);
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
@@ -107,20 +83,21 @@
     <div class="topbar">
       <div class="row">
         <span class="brand">CamPanel</span>
-        <span id="syncBadge" class="status">Sync: Ready</span>
+        <span id="syncBadge" class="badge">Sync: Ready</span>
+        <span id="rtcBadge" class="badge">Stream: Idle</span>
       </div>
       <div class="row">
-        <span id="activeUserLabel" class="status">Signed out</span>
+        <span id="activeUserLabel" class="status" style="margin:0;">Signed out</span>
         <button id="logoutBtn" class="secondary hidden" onclick="logout()">Sign Out</button>
       </div>
     </div>
 
-    <!-- Auth Section -->
+    <!-- Sign In / Register -->
     <div id="authCard" class="grid-2">
       <div class="card">
         <h2>Sign In</h2>
         <label>Username</label>
-        <input id="loginUser" type="text" placeholder="admin or user" />
+        <input id="loginUser" type="text" placeholder="admin or username" />
         <label>PIN / Password (plain text)</label>
         <input id="loginPin" type="text" placeholder="Enter PIN or password" />
         <button onclick="login()">Sign In</button>
@@ -130,7 +107,7 @@
       <div class="card">
         <h2>Create Account</h2>
         <label>New Username</label>
-        <input id="regUser" type="text" placeholder="e.g. phone_cam" />
+        <input id="regUser" type="text" placeholder="e.g. camera_phone" />
         <label>PIN / Password (plain text)</label>
         <input id="regPin" type="text" placeholder="e.g. 1234" />
         <button class="secondary" onclick="registerAccount()">Create & Sync</button>
@@ -138,38 +115,30 @@
       </div>
     </div>
 
-    <!-- Main App -->
+    <!-- Main Dashboard -->
     <div id="appSection" class="hidden">
       <div class="card">
-        <h2>Live Camera Viewer (PC & Phone)</h2>
-        <div class="grid-2">
-          <div>
-            <label>Camera Stream / Snapshot / WebRTC / HLS URL</label>
-            <input id="camUrlInput" type="text" placeholder="http://192.168.1.50/video/mjpg.cgi or snapshot/WebRTC URL" />
-          </div>
-          <div>
-            <label>Stream Mode</label>
-            <select id="camModeInput">
-              <option value="mjpeg">MJPEG / Image Stream (&lt;img&gt;)</option>
-              <option value="snapshot">Auto-Refresh Snapshot (every 2s)</option>
-              <option value="video">HTML5 Video / HLS (&lt;video&gt;)</option>
-              <option value="embed">WebRTC / Stream Page (&lt;iframe&gt;)</option>
-            </select>
-          </div>
-        </div>
+        <h2>Multi-Viewer Phone Camera (Simultaneous PC + iPhone Viewing)</h2>
         <div class="row" style="margin-bottom: 12px;">
-          <button onclick="applyCameraStream()">Load Stream</button>
-          <button class="secondary" onclick="captureSnapshot()">Download Snapshot</button>
+          <select id="facingSelect" style="width:auto; margin:0;">
+            <option value="environment">Back Camera</option>
+            <option value="user">Front Camera</option>
+          </select>
+          <button class="green" onclick="startCameraBroadcast()">Start Camera (This Device)</button>
+          <button class="secondary" onclick="connectAsViewer()">Watch Camera (PC / iPhone)</button>
+          <button class="danger" onclick="stopAllStreams()">Stop</button>
           <button class="secondary" onclick="toggleFullscreen()">Fullscreen</button>
         </div>
 
-        <div id="camStage" class="cam-stage">
-          <span id="camPlaceholder" class="status">Enter a camera stream or snapshot URL and click Load Stream.</span>
-          <img id="camImg" class="hidden" alt="Camera Feed" />
-          <video id="camVideo" class="hidden" controls autoplay muted playsinline></video>
-          <iframe id="camIframe" class="hidden" allow="autoplay; fullscreen"></iframe>
+        <div id="videoBox" class="video-box">
+          <span id="videoPlaceholder" class="status">
+            On your camera phone, tap <b>Start Camera</b>. On your PC and iPhone, tap <b>Watch Camera</b> at the same time.
+          </span>
+          <video id="liveVideo" class="hidden" autoplay playsinline muted></video>
         </div>
-        <div id="camStatus" class="status">Tip: Direct rtsp:// links require an RTSP-to-WebRTC/HTTP bridge (such as go2rtc or MediaMTX) to play in browsers.</div>
+        <div id="streamStatus" class="status">
+          Supports multiple simultaneous viewers—each viewer gets its own WebRTC stream from the camera phone.
+        </div>
       </div>
 
       <div class="grid-2">
@@ -182,10 +151,10 @@
         </div>
 
         <div class="card">
-          <h3>Accounts & Active Devices</h3>
+          <h3>Synced Accounts (Plain Text)</h3>
           <table>
             <thead>
-              <tr><th>Account</th><th>PIN</th><th>Device</th></tr>
+              <tr><th>Username</th><th>PIN</th></tr>
             </thead>
             <tbody id="accountsTableBody"></tbody>
           </table>
@@ -200,12 +169,24 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const LOCAL_ACCOUNTS_KEY = "campanel_local_accounts_v1";
-    const LOCAL_CAM_KEY = "campanel_cam_config_v1";
-    const SESSION_ID = "sess_" + Math.random().toString(36).slice(2, 10);
+    const MY_PEER_ID = "peer_" + Math.random().toString(36).slice(2, 10);
+    const ICE_CONFIG = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
 
     let currentUser = null;
-    let snapshotTimer = null;
-    let heartbeatTimer = null;
+    let signalChannel = null;
+    let localCameraStream = null;
+    let isBroadcaster = false;
+
+    // Map<viewerId, RTCPeerConnection> on the camera phone (supports unlimited simultaneous viewers)
+    const broadcasterPeers = new Map();
+    // Single RTCPeerConnection when this device is watching
+    let viewerPeer = null;
+    let activeBroadcasterId = null;
 
     function getLocalAccounts() {
       try {
@@ -219,10 +200,10 @@
       localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(acc));
     }
 
-    function getDeviceSummary() {
-      const ua = navigator.userAgent;
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
-      return (isMobile ? "Mobile" : "PC") + " · " + navigator.platform;
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
     }
 
     async function pullCloudAccounts() {
@@ -237,58 +218,37 @@
       }
       saveLocalAccounts(merged);
       document.getElementById("syncBadge").textContent = "Sync: Supabase Connected";
+      renderAccountsTable(merged);
       return merged;
+    }
+
+    function renderAccountsTable(acc) {
+      const tbody = document.getElementById("accountsTableBody");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+      Object.entries(acc).forEach(([user, pin]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${escapeHtml(user)}</td><td>${escapeHtml(pin)}</td>`;
+        tbody.appendChild(tr);
+      });
     }
 
     async function pushAccountToCloud(username, pin) {
       const acc = getLocalAccounts();
       acc[username] = pin;
       saveLocalAccounts(acc);
+      renderAccountsTable(acc);
+
       const { error } = await sb
         .from("campanel_accounts")
         .upsert({ username, pin, updated_at: new Date().toISOString() }, { onConflict: "username" });
+
       if (error) {
         document.getElementById("syncBadge").textContent = "Sync: Pending (" + error.message + ")";
         return false;
       }
       document.getElementById("syncBadge").textContent = "Sync: Saved to Supabase";
       return true;
-    }
-
-    async function sendHeartbeat() {
-      if (!currentUser) return;
-      await sb.from("campanel_sessions").upsert({
-        session_id: SESSION_ID,
-        username: currentUser,
-        device_label: getDeviceSummary(),
-        last_seen: new Date().toISOString()
-      });
-      await refreshAdminTable();
-    }
-
-    async function refreshAdminTable() {
-      const acc = await pullCloudAccounts();
-      let sessions = [];
-      const { data: sessData } = await sb
-        .from("campanel_sessions")
-        .select("username, device_label, last_seen")
-        .order("last_seen", { ascending: false });
-      if (sessData) sessions = sessData;
-
-      const tbody = document.getElementById("accountsTableBody");
-      tbody.innerHTML = "";
-      Object.entries(acc).forEach(([user, pin]) => {
-        const latestSess = sessions.find((s) => s.username === user);
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${escapeHtml(user)}</td><td>${escapeHtml(pin)}</td><td>${escapeHtml(latestSess ? latestSess.device_label : "—")}</td>`;
-        tbody.appendChild(tr);
-      });
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
     }
 
     async function login() {
@@ -330,7 +290,6 @@
       document.getElementById("adminMsg").textContent = ok
         ? "Admin PIN updated and synced."
         : "Admin PIN updated locally (cloud sync pending).";
-      await refreshAdminTable();
     }
 
     function enterApp() {
@@ -338,103 +297,241 @@
       document.getElementById("appSection").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
       document.getElementById("activeUserLabel").textContent = "Signed in: " + currentUser;
-
-      const savedCam = JSON.parse(localStorage.getItem(LOCAL_CAM_KEY) || "{}");
-      if (savedCam.url) document.getElementById("camUrlInput").value = savedCam.url;
-      if (savedCam.mode) document.getElementById("camModeInput").value = savedCam.mode;
-      if (savedCam.url) applyCameraStream();
-
-      sendHeartbeat();
-      heartbeatTimer = setInterval(sendHeartbeat, 10000);
+      initSignalingChannel();
     }
 
     function logout() {
+      stopAllStreams();
+      if (signalChannel) {
+        sb.removeChannel(signalChannel);
+        signalChannel = null;
+      }
       currentUser = null;
-      clearInterval(heartbeatTimer);
-      clearInterval(snapshotTimer);
       document.getElementById("appSection").classList.add("hidden");
       document.getElementById("logoutBtn").classList.add("hidden");
       document.getElementById("authCard").classList.remove("hidden");
       document.getElementById("activeUserLabel").textContent = "Signed out";
     }
 
-    function applyCameraStream() {
-      const url = document.getElementById("camUrlInput").value.trim();
-      const mode = document.getElementById("camModeInput").value;
-      clearInterval(snapshotTimer);
+    function initSignalingChannel() {
+      if (signalChannel) return;
 
-      const img = document.getElementById("camImg");
-      const vid = document.getElementById("camVideo");
-      const ifr = document.getElementById("camIframe");
-      const ph = document.getElementById("camPlaceholder");
+      signalChannel = sb.channel("campanel_live_webrtc_v1", {
+        config: { broadcast: { self: false } }
+      });
 
-      img.classList.add("hidden");
-      vid.classList.add("hidden");
-      ifr.classList.add("hidden");
-      ph.classList.add("hidden");
-
-      if (!url) {
-        ph.classList.remove("hidden");
-        ph.textContent = "Please enter a camera URL.";
-        return;
-      }
-
-      localStorage.setItem(LOCAL_CAM_KEY, JSON.stringify({ url, mode }));
-
-      if (url.toLowerCase().startsWith("rtsp://")) {
-        ph.classList.remove("hidden");
-        ph.textContent = "Browsers cannot open rtsp:// URLs directly. Bridge it with go2rtc or MediaMTX and paste the WebRTC/MJPEG/HLS URL here.";
-        return;
-      }
-
-      if (mode === "mjpeg") {
-        img.src = url;
-        img.classList.remove("hidden");
-        document.getElementById("camStatus").textContent = "Streaming via MJPEG/image: " + url;
-      } else if (mode === "snapshot") {
-        const refreshSnap = () => {
-          const sep = url.includes("?") ? "&" : "?";
-          img.src = url + sep + "_t=" + Date.now();
-        };
-        refreshSnap();
-        img.classList.remove("hidden");
-        snapshotTimer = setInterval(refreshSnap, 2000);
-        document.getElementById("camStatus").textContent = "Refreshing snapshot every 2s: " + url;
-      } else if (mode === "video") {
-        vid.src = url;
-        vid.classList.remove("hidden");
-        document.getElementById("camStatus").textContent = "Loading video stream: " + url;
-      } else if (mode === "embed") {
-        ifr.src = url;
-        ifr.classList.remove("hidden");
-        document.getElementById("camStatus").textContent = "Embedded stream view: " + url;
-      }
+      signalChannel
+        .on("broadcast", { event: "viewer-join" }, async ({ payload }) => {
+          if (!isBroadcaster || !localCameraStream) return;
+          await createOfferForViewer(payload.viewerId);
+        })
+        .on("broadcast", { event: "broadcaster-ready" }, async ({ payload }) => {
+          if (!isBroadcaster && !viewerPeer) {
+            activeBroadcasterId = payload.broadcasterId;
+            await requestStreamFromBroadcaster();
+          }
+        })
+        .on("broadcast", { event: "webrtc-offer" }, async ({ payload }) => {
+          if (payload.targetId !== MY_PEER_ID) return;
+          await handleOfferAsViewer(payload.fromId, payload.sdp);
+        })
+        .on("broadcast", { event: "webrtc-answer" }, async ({ payload }) => {
+          if (payload.targetId !== MY_PEER_ID || !isBroadcaster) return;
+          const pc = broadcasterPeers.get(payload.fromId);
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+          }
+        })
+        .on("broadcast", { event: "webrtc-ice" }, async ({ payload }) => {
+          if (payload.targetId !== MY_PEER_ID) return;
+          const pc = isBroadcaster ? broadcasterPeers.get(payload.fromId) : viewerPeer;
+          if (pc && payload.candidate) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+            } catch {}
+          }
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            document.getElementById("rtcBadge").textContent = "Signal: Online";
+          }
+        });
     }
 
-    function captureSnapshot() {
-      const img = document.getElementById("camImg");
-      if (img.classList.contains("hidden") || !img.complete) {
-        document.getElementById("camStatus").textContent = "Snapshot download works on active MJPEG/image streams.";
+    async function startCameraBroadcast() {
+      stopAllStreams();
+      initSignalingChannel();
+
+      const facingMode = document.getElementById("facingSelect").value;
+      try {
+        localCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch (err) {
+        document.getElementById("streamStatus").textContent = "Camera error: " + err.message;
         return;
       }
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth || 640;
-        canvas.height = img.naturalHeight || 480;
-        canvas.getContext("2d").drawImage(img, 0, 0);
-        const link = document.createElement("a");
-        link.download = "campanel_snapshot_" + Date.now() + ".png";
-        link.href = canvas.toDataURL("image/png");
-        link.click();
-      } catch {
-        document.getElementById("camStatus").textContent = "Camera server blocked canvas read (CORS); open image directly to save.";
+
+      isBroadcaster = true;
+      const video = document.getElementById("liveVideo");
+      video.srcObject = localCameraStream;
+      video.muted = true;
+      video.classList.remove("hidden");
+      document.getElementById("videoPlaceholder").classList.add("hidden");
+      document.getElementById("rtcBadge").textContent = "Broadcasting (0 viewers)";
+      document.getElementById("streamStatus").textContent =
+        "Camera active. Open CamPanel on your PC and iPhone and click Watch Camera.";
+
+      signalChannel.send({
+        type: "broadcast",
+        event: "broadcaster-ready",
+        payload: { broadcasterId: MY_PEER_ID }
+      });
+    }
+
+    async function createOfferForViewer(viewerId) {
+      if (broadcasterPeers.has(viewerId)) {
+        broadcasterPeers.get(viewerId).close();
+        broadcasterPeers.delete(viewerId);
       }
+
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      broadcasterPeers.set(viewerId, pc);
+      updateViewerCountBadge();
+
+      localCameraStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localCameraStream);
+      });
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) {
+          signalChannel.send({
+            type: "broadcast",
+            event: "webrtc-ice",
+            payload: { fromId: MY_PEER_ID, targetId: viewerId, candidate: e.candidate }
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
+          pc.close();
+          broadcasterPeers.delete(viewerId);
+          updateViewerCountBadge();
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      signalChannel.send({
+        type: "broadcast",
+        event: "webrtc-offer",
+        payload: { fromId: MY_PEER_ID, targetId: viewerId, sdp: pc.localDescription }
+      });
+    }
+
+    function updateViewerCountBadge() {
+      if (!isBroadcaster) return;
+      const count = broadcasterPeers.size;
+      document.getElementById("rtcBadge").textContent = `Broadcasting (${count} viewer${count === 1 ? "" : "s"})`;
+    }
+
+    async function connectAsViewer() {
+      if (isBroadcaster) {
+        stopAllStreams();
+      }
+      initSignalingChannel();
+      document.getElementById("rtcBadge").textContent = "Connecting to camera...";
+      document.getElementById("streamStatus").textContent = "Requesting live feed from camera phone...";
+      await requestStreamFromBroadcaster();
+    }
+
+    async function requestStreamFromBroadcaster() {
+      if (!signalChannel) return;
+      signalChannel.send({
+        type: "broadcast",
+        event: "viewer-join",
+        payload: { viewerId: MY_PEER_ID }
+      });
+    }
+
+    async function handleOfferAsViewer(broadcasterId, sdp) {
+      if (viewerPeer) {
+        viewerPeer.close();
+      }
+      activeBroadcasterId = broadcasterId;
+      const pc = new RTCPeerConnection(ICE_CONFIG);
+      viewerPeer = pc;
+
+      pc.ontrack = (event) => {
+        const video = document.getElementById("liveVideo");
+        if (video.srcObject !== event.streams[0]) {
+          video.srcObject = event.streams[0];
+        }
+        video.classList.remove("hidden");
+        document.getElementById("videoPlaceholder").classList.add("hidden");
+        document.getElementById("rtcBadge").textContent = "Watching Live";
+        document.getElementById("streamStatus").textContent = "Connected live! Other devices can also watch at the same time.";
+      };
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate && activeBroadcasterId) {
+          signalChannel.send({
+            type: "broadcast",
+            event: "webrtc-ice",
+            payload: { fromId: MY_PEER_ID, targetId: activeBroadcasterId, candidate: e.candidate }
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
+          document.getElementById("rtcBadge").textContent = "Disconnected";
+          document.getElementById("streamStatus").textContent = "Stream ended or disconnected. Click Watch Camera to reconnect.";
+        }
+      };
+
+      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      signalChannel.send({
+        type: "broadcast",
+        event: "webrtc-answer",
+        payload: { fromId: MY_PEER_ID, targetId: broadcasterId, sdp: pc.localDescription }
+      });
+    }
+
+    function stopAllStreams() {
+      isBroadcaster = false;
+      activeBroadcasterId = null;
+
+      broadcasterPeers.forEach((pc) => pc.close());
+      broadcasterPeers.clear();
+
+      if (viewerPeer) {
+        viewerPeer.close();
+        viewerPeer = null;
+      }
+
+      if (localCameraStream) {
+        localCameraStream.getTracks().forEach((t) => t.stop());
+        localCameraStream = null;
+      }
+
+      const video = document.getElementById("liveVideo");
+      video.srcObject = null;
+      video.classList.add("hidden");
+      document.getElementById("videoPlaceholder").classList.remove("hidden");
+      document.getElementById("rtcBadge").textContent = "Stream: Stopped";
     }
 
     function toggleFullscreen() {
-      const stage = document.getElementById("camStage");
+      const box = document.getElementById("videoBox");
       if (!document.fullscreenElement) {
-        stage.requestFullscreen?.().catch(() => {});
+        box.requestFullscreen?.().catch(() => {});
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
