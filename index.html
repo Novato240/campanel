@@ -92,14 +92,16 @@
     </header>
 
     <div class="tabs">
-      <button data-tab="live" class="on">Live camera</button>
+      <button data-tab="camera" class="on">📷 Camera</button>
+      <button data-tab="viewer">📺 Viewer</button>
       <button data-tab="admin" id="tabAdmin" class="hidden">Admin</button>
     </div>
 
     <!-- LIVE -->
-    <section id="tab-live">
+    <section id="tab-camera">
       <div class="card">
-        <h2>Camera device (broadcast)</h2>
+        <h2>Camera phone (broadcast)</h2>
+        <p class="muted" style="margin-top:0">Use this tab on the device that films. Any number of devices can watch it at the same time from the Viewer tab.</p>
         <div class="row">
           <select id="camFacing">
             <option value="user">Front camera</option>
@@ -115,8 +117,13 @@
         </div>
       </div>
 
+    </section>
+
+    <!-- VIEWER -->
+    <section id="tab-viewer" class="hidden">
       <div class="card">
-        <h2>Watch</h2>
+        <h2>Viewer device</h2>
+        <p class="muted" style="margin-top:0">Open this tab on every device that should watch (PC, iPhone, tablet…). They can all view the same camera simultaneously.</p>
         <div class="row">
           <button id="btnWatch">Watch stream</button>
           <button id="btnStopWatch" class="sec hidden">Stop watching</button>
@@ -387,6 +394,7 @@
     $("whoami").textContent = user;
     $("devLabel").textContent = deviceLabel;
     $("tabAdmin").classList.toggle("hidden", user !== "admin");
+    switchTab(localStorage.getItem("campanel_tab") || "camera");
     setMsg($("loginMsg"), "");
     $("lPin").value = "";
     await syncAccounts();
@@ -404,12 +412,15 @@
     try { sessionStorage.removeItem(LS.user); } catch {}
     $("appView").classList.add("hidden");
     $("loginView").classList.remove("hidden");
-    switchTab("live");
+    switchTab("camera");
   }
 
   function switchTab(name) {
+    if (!["camera", "viewer", "admin"].includes(name) || (name === "admin" && currentUser !== "admin")) name = "camera";
+    try { localStorage.setItem("campanel_tab", name); } catch {}
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-    $("tab-live").classList.toggle("hidden", name !== "live");
+    $("tab-camera").classList.toggle("hidden", name !== "camera");
+    $("tab-viewer").classList.toggle("hidden", name !== "viewer");
     $("tab-admin").classList.toggle("hidden", name !== "admin");
     if (name === "admin") refreshAdmin();
   }
