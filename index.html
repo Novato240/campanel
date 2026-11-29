@@ -214,6 +214,9 @@
           <span class="muted mono">sensitivity</span><input id="camSens" type="range" min="1" max="100" value="60">
         </div>
         <div class="row">
+          <label class="muted"><input type="checkbox" id="camClip" checked> Also send a ~10 second video clip after the photo</label>
+        </div>
+        <div class="row">
           <label class="muted"><input type="checkbox" id="camOffline" checked> Alert me on Telegram if this camera goes offline unexpectedly</label>
         </div>
         <div class="msg" id="castMsg"></div>
@@ -700,11 +703,12 @@
 
   /* camera-side prefs + motion detection (runs on this device, so alerts work with no viewer open) */
   function loadCamPrefs() {
-    const p = jget(LS.camPrefs, { motion: false, sens: 60, offline: true });
+    const p = jget(LS.camPrefs, { motion: false, sens: 60, offline: true, clip: true });
+    $("camClip").checked = p.clip !== false;
     $("camMotion").checked = !!p.motion; $("camSens").value = String(p.sens || 60); camMotion.sens = +$("camSens").value;
     $("camOffline").checked = p.offline !== false;
   }
-  const saveCamPrefs = () => jset(LS.camPrefs, { motion: $("camMotion").checked, sens: +$("camSens").value, offline: $("camOffline").checked });
+  const saveCamPrefs = () => jset(LS.camPrefs, { motion: $("camMotion").checked, sens: +$("camSens").value, offline: $("camOffline").checked, clip: $("camClip").checked });
   const camMotion = { on: false, sens: 60, timer: null, prev: null, ctx: null, hits: 0, last: 0 };
   function startCamMotion() {
     stopCamMotion();
@@ -745,6 +749,33 @@
     logEvent("Motion detected on " + camName());
     const r = await fn("alert", { cam_name: camName(), when: new Date().toLocaleString(), image });
     if (r && r.error && !motionNoted) { motionNoted = true; setMsg($("castMsg"), "Motion seen, but no Telegram alert sent: " + (ERR[r.error] || r.error), "err"); }
+    else if (r && r.ok !== false && $("camClip").checked) sendClip();
+  }
+
+  // record ~10 s from the camera stream after motion and send it to Telegram (MP4 where the browser can, else WebM)
+  let clipBusy = false;
+  async function sendClip() {
+    if (clipBusy || !localStream || !window.MediaRecorder) return;
+    const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
+    if (!mime) return;
+    clipBusy = true;
+    try {
+      const mr = new MediaRecorder(localStream, { mimeType: mime, videoBitsPerSecond: 1500000 }), chunks = [];
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const done = new Promise(res => { mr.onstop = res; });
+      mr.start(1000);
+      await new Promise(r => setTimeout(r, 10000));
+      if (mr.state !== "inactive") mr.stop();
+      await done;
+      const blob = new Blob(chunks, { type: mr.mimeType || mime });
+      if (blob.size < 1000 || !auth) return;
+      const fd = new FormData();
+      fd.append("action", "clip"); fd.append("token", auth.token); fd.append("cam_name", camName());
+      fd.append("when", new Date().toLocaleString());
+      fd.append("file", blob, /mp4/.test(blob.type) ? "motion.mp4" : "motion.webm");
+      await fetch(SUPABASE_URL + "/functions/v1/campanel-alert", { method: "POST", headers: { apikey: anonKey() }, body: fd });
+    } catch (e) { console.warn("clip failed", e); }
+    finally { clipBusy = false; }
   }
 
   function initBattery() { if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; }).catch(() => {}); }
@@ -1623,6 +1654,7 @@
   $("layoutSel").onchange = () => { if ($("layoutSel").value) applyLayout($("layoutSel").value); };
   $("camMotion").onchange = () => { saveCamPrefs(); if (localStream) { $("camMotion").checked ? startCamMotion() : stopCamMotion(); broadcastState(); } };
   $("camSens").oninput = () => { camMotion.sens = +$("camSens").value; saveCamPrefs(); };
+  $("camClip").onchange = saveCamPrefs;
   $("camOffline").onchange = () => { saveCamPrefs(); if (localStream) rpc("campanel_camera_set_alert_offline", { ...tok(), p_cam_id: camId, p_on: $("camOffline").checked }); };
 
   $("btnStart").onclick = startCast;
