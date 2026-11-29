@@ -116,6 +116,12 @@
   .mitem img{width:100%;border-radius:6px;display:block;margin-bottom:4px}
   .mitem a{color:var(--accent)}
   .hint{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+  .guest .owner-only{display:none!important}
+  .batt{font:11.5px var(--mono);color:var(--muted)} .batt.low{color:var(--bad)}
+  .steps{margin:0 0 12px;padding-left:18px;color:var(--muted);font-size:13px} .steps li{margin:3px 0}
+  .chip{display:inline-block;font:11.5px var(--mono);padding:3px 10px;border:1px solid var(--line2);border-radius:999px;color:var(--muted)}
+  .chip.ok{color:var(--ok);border-color:var(--ok)} .chip.bad{color:var(--bad);border-color:var(--bad)}
+  .tbar .sm.mv{padding:2px 8px}
   .hdr-actions{padding-right:92px}
   @media (max-width:760px){ .hdr-actions{padding-right:0;margin-top:2px} .corner{top:10px} }
   @media (max-width:560px){ body{padding-left:12px;padding-right:12px} .crow>span.lab{width:100%} }
@@ -175,7 +181,8 @@
 
     <div class="tabs">
       <button data-tab="viewer" class="on">Camera wall</button>
-      <button data-tab="camera">This device as camera</button>
+      <button data-tab="camera" class="owner-only">This device as camera</button>
+      <button data-tab="share" id="tabShare" class="owner-only">Alerts &amp; sharing</button>
       <button data-tab="admin" id="tabAdmin" class="hidden">Admin</button>
     </div>
 
@@ -200,6 +207,15 @@
           <button id="btnStart">Start camera</button>
           <button id="btnStopCast" class="danger hidden">Stop camera</button>
         </div>
+        <div class="row" style="margin-top:14px">
+          <label class="muted"><input type="checkbox" id="camMotion"> Detect motion on this device and send a Telegram alert (works even when no viewer is open)</label>
+        </div>
+        <div class="row">
+          <span class="muted mono">sensitivity</span><input id="camSens" type="range" min="1" max="100" value="60">
+        </div>
+        <div class="row">
+          <label class="muted"><input type="checkbox" id="camOffline" checked> Alert me on Telegram if this camera goes offline unexpectedly</label>
+        </div>
         <div class="msg" id="castMsg"></div>
         <div class="muted mono">viewers: <b id="viewerCount">0</b> · <span id="camInfo"></span></div>
         <div style="margin-top:10px"><video id="localVideo" autoplay playsinline muted class="hidden"></video></div>
@@ -210,9 +226,9 @@
     <section id="tab-viewer">
       <div class="card">
         <div class="row">
-          <select id="addCamSel"><option value="">Add camera…</option></select>
-          <button id="btnAddCam" class="sec">Add</button>
-          <button id="btnAddAll" class="sec">Add all</button>
+          <select id="addCamSel" class="owner-only"><option value="">Add camera…</option></select>
+          <button id="btnAddCam" class="sec owner-only">Add</button>
+          <button id="btnAddAll" class="sec owner-only">Add all</button>
           <select id="gridCols">
             <option value="0">Auto grid</option>
             <option value="1">1 column</option>
@@ -220,8 +236,11 @@
             <option value="3">3 columns</option>
             <option value="4">4 columns</option>
           </select>
-          <button id="btnSnapAll" class="sec">📸 Screenshot all</button>
-          <button id="btnRecAll" class="sec">⏺ Record all</button>
+          <select id="layoutSel" class="owner-only"><option value="">Layouts…</option></select>
+          <button id="btnLayoutSave" class="sec owner-only">Save layout</button>
+          <button id="btnLayoutDel" class="sec owner-only">Delete</button>
+          <button id="btnSnapAll" class="sec owner-only">📸 Screenshot all</button>
+          <button id="btnRecAll" class="sec owner-only">⏺ Record all</button>
           <button id="btnWallFull" class="sec">⛶ Fullscreen</button>
         </div>
         <div id="wallMsg" class="msg">Your cameras are saved to your account, so they appear here on any device you sign in on. Motion detection and recording run in this browser, so keep this tab open.</div>
@@ -230,6 +249,43 @@
       <div class="card">
         <h2>Motion events</h2>
         <div id="motionList" class="mlist"><span class="muted">None yet. Turn on “Motion” on a camera tile.</span></div>
+      </div>
+    </section>
+
+    <!-- ALERTS & SHARING -->
+    <section id="tab-share" class="hidden">
+      <div class="card">
+        <h2>Telegram alerts</h2>
+        <p class="hint">Get a photo on your phone when a camera sees motion, and a message if a camera goes offline. Works with every device closed. Set up once:</p>
+        <ol class="steps">
+          <li>In Telegram, open <b>@BotFather</b>, send <code>/newbot</code> and follow the steps. Keep the bot token it gives you.</li>
+          <li>In Supabase, open <b>Edge Functions → Secrets</b> and add a secret named <code>TELEGRAM_BOT_TOKEN</code> with that token. It stays on the server and never appears in this page.</li>
+          <li>Press <b>Connect Telegram</b> below, open the link and press <b>START</b>.</li>
+          <li>On each camera phone, tick “Detect motion…” on the <b>This device as camera</b> tab.</li>
+        </ol>
+        <div class="row">
+          <span id="tgStatus" class="chip">checking…</span>
+          <button id="btnTgConnect" class="hidden">Connect Telegram</button>
+          <a id="tgLink" class="hidden" target="_blank" rel="noopener" style="color:var(--accent)"></a>
+          <button id="btnTgTest" class="sec hidden">Send test alert</button>
+          <button id="btnTgUnlink" class="sec hidden">Disconnect</button>
+        </div>
+        <div class="msg" id="tgMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Guest logins (view-only)</h2>
+        <p class="hint">Give family a login that can only watch the cameras you share. Guests can't control, record, or change anything. Share each camera from its <b>⚙ Controls</b> on the wall (“Visible to guests”).</p>
+        <div class="row">
+          <input id="gName" placeholder="Guest name (e.g. mom)" maxlength="24" autocapitalize="none">
+          <input id="gPin" placeholder="Guest PIN (min 4)" type="text">
+          <button id="btnGuestAdd">Create guest</button>
+        </div>
+        <div class="msg" id="gMsg"></div>
+        <table>
+          <thead><tr><th>Guest login</th><th>PIN</th><th></th></tr></thead>
+          <tbody id="gRows"></tbody>
+        </table>
       </div>
     </section>
 
@@ -293,7 +349,8 @@
 
   const LS = {
     key: "campanel_anon_key", auth: "campanel_auth", tab: "campanel_tab", theme: "campanel_theme",
-    camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_"
+    camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_",
+    order: "campanel_order_", camPrefs: "campanel_cam_prefs"
   };
 
   /* ============ HELPERS ============ */
@@ -391,7 +448,10 @@
     bad_pin: "PIN must be at least 4 characters.",
     busy: "Too many new accounts right now. Try again later.",
     invalid_session: "Your session expired. Please sign in again.",
-    forbidden: "Not allowed."
+    forbidden: "Not allowed.",
+    bad_name: "Name is required (max 40 characters).",
+    not_linked: "Telegram is not connected yet. Open Alerts & sharing.",
+    bot_not_configured: "The Telegram bot is not set up on the server yet."
   };
   function errText(e) {
     if (!e) return "Unknown error.";
@@ -446,6 +506,8 @@
     $("devLabel").textContent = deviceLabel + (offline ? " · offline" : "");
     $("camName").value = localStorage.getItem(LS.camName) || deviceLabel;
     $("tabAdmin").classList.toggle("hidden", !a.is_admin);
+    document.body.classList.toggle("guest", !!a.is_guest);
+    loadCamPrefs();
     setMsg($("loginMsg"), "");
     $("lPin").value = "";
     $("gridCols").value = localStorage.getItem(LS.cols) || "0";
@@ -457,6 +519,7 @@
     startHeartbeat();
     openSignalChannel();
     loadCameras();
+    if (!a.is_guest) loadLayouts();
     if (a.is_admin) refreshAdmin();
   }
 
@@ -467,8 +530,9 @@
     if (auth && sb) { try { await sb.rpc("campanel_logout", tok()); } catch {} }
     closeSignalChannel();
     auth = null;
+    document.body.classList.remove("guest");
     try { localStorage.removeItem(LS.auth); } catch {}
-    registry = new Map();
+    registry = new Map(); layouts = [];
     $("appView").classList.add("hidden");
     $("loginView").classList.remove("hidden");
     setMsg($("loginMsg"), typeof msg === "string" ? msg : "", typeof msg === "string" ? "err" : "");
@@ -476,11 +540,13 @@
   }
 
   function switchTab(name) {
-    if (!["camera", "viewer", "admin"].includes(name) || (name === "admin" && !(auth && auth.is_admin))) name = "viewer";
+    const guest = !!(auth && auth.is_guest);
+    if (!["camera", "viewer", "admin", "share"].includes(name) || (name === "admin" && !(auth && auth.is_admin)) || (guest && name !== "viewer")) name = "viewer";
     try { localStorage.setItem(LS.tab, name); } catch {}
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-    ["camera", "viewer", "admin"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== name));
+    ["camera", "viewer", "admin", "share"].forEach(t => $("tab-" + t).classList.toggle("hidden", t !== name));
     if (name === "admin") refreshAdmin();
+    if (name === "share") refreshShare();
   }
 
   /* ============ ADMIN ============ */
@@ -504,7 +570,7 @@
         if (r.error) setMsg($("adminMsg"), errText(r.error), "err"); else setMsg($("adminMsg"), "Deleted " + a.username + ".", "ok");
         refreshAdmin();
       } }));
-      body.appendChild(el("tr", null, el("td", { text: a.username }), el("td", { class: "mono", text: a.pin }), actions));
+      body.appendChild(el("tr", null, el("td", { text: a.username + (a.parent ? "  (guest of " + a.parent + ")" : "") }), el("td", { class: "mono", text: a.pin }), actions));
     });
     const o = ov.data || { sessions: [], logs: [] };
     const sr = $("sessRows"); sr.innerHTML = "";
@@ -553,6 +619,7 @@
       .on("broadcast", { event: "camera-control" },    ({ payload }) => onControl(payload))
       .on("broadcast", { event: "camera-state" },      ({ payload }) => onCameraState(payload))
       .on("broadcast", { event: "cams-changed" },      () => loadCamerasSoon())
+      .on("broadcast", { event: "camera-motion" },     ({ payload }) => onCameraMotion(payload))
       .subscribe((status, err) => {
         if (channel !== mine) return;
         channelReady = status === "SUBSCRIBED";
@@ -598,10 +665,95 @@
   const camPrefs = { facing: "user", deviceId: null, quality: "medium" };
   const camName = () => ($("camName").value.trim() || deviceLabel).slice(0, 40);
 
+  let camShared = false, torchOn = false, battery = null, castTimer = null, motionNoted = false;
+  const enc = new TextEncoder();
+  async function hmac(key, msg) {
+    const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sg = await crypto.subtle.sign("HMAC", k, enc.encode(msg));
+    return [...new Uint8Array(sg)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Owner devices sign control commands and join requests with the account's control key; guests never get that key.
+  const seenSigs = new Set();
+  async function verifySig(p, parts) {
+    try {
+      if (!auth || !auth.control_key || !p || !p.sig || !p.ts || !(window.crypto && crypto.subtle)) return false;
+      if (Math.abs(Date.now() - p.ts) > 120000 || seenSigs.has(p.sig)) return false;
+      const exp = await hmac(auth.control_key, parts.concat([p.from, p.ts]).join("|"));
+      if (exp !== p.sig) return false;
+      seenSigs.add(p.sig); if (seenSigs.size > 500) seenSigs.clear();
+      return true;
+    } catch { return false; }
+  }
+
+  async function pingCamera() {
+    const { data, error } = await rpc("campanel_camera_ping", { ...tok(), p_cam_id: camId });
+    if (isSessionErr(error)) return logout(ERR.invalid_session);
+    if (typeof data === "boolean") camShared = data;
+  }
   async function registerCamera() {
     const { error } = await rpc("campanel_camera_upsert", { ...tok(), p_cam_id: camId, p_name: camName() });
     if (isSessionErr(error)) return logout(ERR.invalid_session);
+    rpc("campanel_camera_set_alert_offline", { ...tok(), p_cam_id: camId, p_on: $("camOffline").checked });
+    await pingCamera();
     send("cams-changed", {});
+  }
+
+  /* camera-side prefs + motion detection (runs on this device, so alerts work with no viewer open) */
+  function loadCamPrefs() {
+    const p = jget(LS.camPrefs, { motion: false, sens: 60, offline: true });
+    $("camMotion").checked = !!p.motion; $("camSens").value = String(p.sens || 60); camMotion.sens = +$("camSens").value;
+    $("camOffline").checked = p.offline !== false;
+  }
+  const saveCamPrefs = () => jset(LS.camPrefs, { motion: $("camMotion").checked, sens: +$("camSens").value, offline: $("camOffline").checked });
+  const camMotion = { on: false, sens: 60, timer: null, prev: null, ctx: null, hits: 0, last: 0 };
+  function startCamMotion() {
+    stopCamMotion();
+    if (!localStream) return;
+    camMotion.on = true; camMotion.prev = null; camMotion.hits = 0;
+    const c = document.createElement("canvas"); c.width = 64; c.height = 48;
+    camMotion.ctx = c.getContext("2d", { willReadFrequently: true });
+    camMotion.timer = setInterval(camMotionTick, 400);
+  }
+  function stopCamMotion() { camMotion.on = false; clearInterval(camMotion.timer); camMotion.timer = null; camMotion.prev = null; }
+  function setCamMotion(on) {
+    $("camMotion").checked = on; saveCamPrefs();
+    if (localStream) { on ? startCamMotion() : stopCamMotion(); }
+  }
+  function camMotionTick() {
+    const v = $("localVideo");
+    if (!localStream || !v.videoWidth || v.paused) { camMotion.prev = null; return; }
+    camMotion.ctx.drawImage(v, 0, 0, 64, 48);
+    const d = camMotion.ctx.getImageData(0, 0, 64, 48).data, g = new Uint8Array(64 * 48);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+    if (camMotion.prev) {
+      let ch = 0;
+      for (let k = 0; k < g.length; k++) if (Math.abs(g[k] - camMotion.prev[k]) > 25) ch++;
+      const need = 10 - camMotion.sens * 0.095;
+      camMotion.hits = (ch / g.length * 100) >= need ? camMotion.hits + 1 : 0;
+      if (camMotion.hits >= 2) { camMotion.hits = 0; onCamMotion(); }
+    }
+    camMotion.prev = g;
+  }
+  async function onCamMotion() {
+    if (Date.now() - camMotion.last < 15000) return;
+    camMotion.last = Date.now();
+    send("camera-motion", { camId });
+    const v = $("localVideo"), w = Math.min(800, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(v, 0, 0, w, h);
+    const image = c.toDataURL("image/jpeg", 0.7).split(",")[1];
+    logEvent("Motion detected on " + camName());
+    const r = await fn("alert", { cam_name: camName(), when: new Date().toLocaleString(), image });
+    if (r && r.error && !motionNoted) { motionNoted = true; setMsg($("castMsg"), "Motion seen, but no Telegram alert sent: " + (ERR[r.error] || r.error), "err"); }
+  }
+
+  function initBattery() { if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; }).catch(() => {}); }
+  const batteryInfo = () => battery ? { level: Math.round(battery.level * 100), charging: battery.charging } : null;
+  async function setTorch(on) {
+    const t = localStream.getVideoTracks()[0], caps = t.getCapabilities ? t.getCapabilities() : {};
+    if (!caps.torch) return "Flashlight is not available on this camera (usually only the back camera on Android).";
+    await t.applyConstraints({ advanced: [{ torch: on }] });
+    torchOn = on; return "";
   }
 
   function videoConstraints() {
@@ -640,7 +792,7 @@
       const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
       if (s) s.replaceTrack(nt).catch(() => {});
     });
-    localStream = ns;
+    localStream = ns; torchOn = false;
     $("localVideo").srcObject = ns;
     peers.forEach(applyBitrate);
     updateCamInfo();
@@ -668,6 +820,9 @@
       lenses, zoom, quality: camPrefs.quality,
       res: s.width && s.height ? s.width + "×" + s.height : "", fps: s.frameRate ? Math.round(s.frameRate) : null,
       ultrawide: lenses.some(isUltrawide) || !!(caps.zoom && caps.zoom.min <= 0.6),
+      torch: { supported: !!caps.torch, on: torchOn },
+      battery: batteryInfo(),
+      alerts: { motion: camMotion.on },
       notice: notice || ""
     };
   }
@@ -700,7 +855,11 @@
     setMsg($("castMsg"), "Camera is live and saved to your account. It appears on the wall of every device you sign in on.", "ok");
     keepAwake();
     trackPresence();
+    initBattery();
     await registerCamera();
+    if ($("camMotion").checked) startCamMotion();
+    clearInterval(castTimer);
+    castTimer = setInterval(async () => { await pingCamera(); broadcastState(); }, 30000);
     send("broadcaster-ready", { camId, peerId: myId });
     updateCamInfo();
     logEvent("Camera started: " + camName());
@@ -709,6 +868,8 @@
   function stopCast(silent) {
     if (localStream) {
       send("broadcaster-stop", { camId });
+      rpc("campanel_camera_set_active", { ...tok(), p_cam_id: camId, p_active: false });   // intentional stop: no "offline" alert
+      stopCamMotion(); clearInterval(castTimer); castTimer = null; torchOn = false;
       try { channel && channel.untrack(); } catch {}
       localStream.getTracks().forEach(t => t.stop());
       localStream = null;
@@ -723,6 +884,8 @@
 
   async function onViewerJoin(p) {
     if (!localStream || !p || p.to !== myId || !p.from) return;
+    // guests may only watch cameras shared with them; owners prove themselves with a signed request
+    if (!camShared && !(await verifySig(p, ["join", camId]))) return;
     const vid = p.from;
     if (peers.has(vid)) { try { peers.get(vid).close(); } catch {} peers.delete(vid); }
     castIce.delete(vid);
@@ -758,6 +921,7 @@
 
   async function onControl(p) {
     if (!localStream || !p || p.to !== myId) return;
+    if (!(await verifySig(p, ["ctl", camId, String(p.cmd), String(p.value ?? "")]))) return;
     let notice = "";
     try {
       switch (p.cmd) {
@@ -766,6 +930,8 @@
         case "zoom":    notice = await applyZoom(Number(p.value)); break;
         case "quality": notice = await setQuality(p.value); break;
         case "ultrawide": notice = await goUltrawide(); break;
+        case "torch":   notice = await setTorch(!!p.value); break;
+        case "alerts":  setCamMotion(!!p.value); break;
         default: break;
       }
     } catch (e) { notice = "Failed: " + (e.message || e.name); }
@@ -823,10 +989,11 @@
     registry.forEach((c, id) => {
       if (!c.on_wall) return;
       if (!tiles.has(id)) addTile(id, c.name);
-      else { const T = tiles.get(id); T.name = c.name; renderTileHead(T); }
+      else { const T = tiles.get(id); T.name = c.name; T.el.sharedChk.checked = !!c.shared; renderTileHead(T); }
     });
     onPresence();
     refreshAddSelect();
+    applyOrder();
   }
 
   function applyCols() {
@@ -850,6 +1017,7 @@
     };
     tiles.set(id, T);
     buildTile(T);
+    { const c = registry.get(id); if (c) T.el.sharedChk.checked = !!c.shared; }
     $("wall").appendChild(T.el.root);
     renderTileHead(T);
     keepAwake();
@@ -881,8 +1049,11 @@
     const dot = el("span", { class: "dot" });
     const nameB = el("b", { text: T.name });
     const stat = el("span", { class: "muted" });
-    const head = el("div", { class: "thead" }, dot, nameB, stat, el("span", { style: "flex:1" }),
-      el("button", { class: "ghost", title: "Remove from wall (camera stays saved)", text: "✕", onclick: () => removeTile(T.camId, true) }));
+    const batt = el("span", { class: "batt hidden" });
+    const head = el("div", { class: "thead" }, dot, nameB, stat, el("span", { style: "flex:1" }), batt,
+      el("button", { class: "ghost owner-only", title: "Move earlier", text: "‹", onclick: () => moveTile(T.camId, -1) }),
+      el("button", { class: "ghost owner-only", title: "Move later", text: "›", onclick: () => moveTile(T.camId, 1) }),
+      el("button", { class: "ghost owner-only", title: "Remove from wall (camera stays saved)", text: "✕", onclick: () => removeTile(T.camId, true) }));
 
     const video = el("video");
     video.autoplay = true; video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
@@ -891,18 +1062,28 @@
     const off = el("div", { class: "offl", text: "Offline" });
     const vwrap = el("div", { class: "vwrap" }, video, recB, motB, off);
 
-    const bRec = el("button", { class: "sec sm", text: "⏺ Record", onclick: () => toggleRecord(T) });
-    const bMot = el("button", { class: "sec sm", text: "Motion: off", onclick: () => toggleMotion(T) });
+    const bRec = el("button", { class: "sec sm owner-only", text: "⏺ Record", onclick: () => toggleRecord(T) });
+    const bMot = el("button", { class: "sec sm owner-only", text: "Motion: off", onclick: () => toggleMotion(T) });
     const ctl = el("div", { class: "tctl hidden" });
     const bar = el("div", { class: "tbar" },
-      el("button", { class: "sec sm", text: "📸 Screenshot", onclick: () => snapshot(T) }),
+      el("button", { class: "sec sm owner-only", text: "📸 Screenshot", onclick: () => snapshot(T) }),
       bRec, bMot,
       el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
-      el("button", { class: "sec sm", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
+      el("button", { class: "sec sm owner-only", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
 
     const bFront = el("button", { class: "sec sm", text: "Front", onclick: () => sendCtl(T, "facing", "user") });
     const bBack = el("button", { class: "sec sm", text: "Back", onclick: () => sendCtl(T, "facing", "environment") });
     const bUW = el("button", { class: "sec sm", text: "Ultrawide", onclick: () => sendCtl(T, "ultrawide") });
+    const bTorch = el("button", { class: "sec sm hidden", text: "🔦 Torch", onclick: () => sendCtl(T, "torch", !(T.state && T.state.torch && T.state.torch.on)) });
+    const alertsChk = el("input", { type: "checkbox" });
+    alertsChk.onchange = () => sendCtl(T, "alerts", alertsChk.checked);
+    const sharedChk = el("input", { type: "checkbox" });
+    sharedChk.onchange = async () => {
+      const on = sharedChk.checked, c = registry.get(T.camId);
+      if (c) c.shared = on;
+      const r = await rpc("campanel_camera_set_shared", { ...tok(), p_cam_id: T.camId, p_shared: on });
+      wallNote(r.error ? errText(r.error) : (on ? T.name + " is now visible to your guests." : T.name + " is hidden from guests."), r.error ? "err" : "ok");
+    };
     const lens = el("select", { class: "sm" }, el("option", { value: "", text: "Lens…" }));
     lens.onchange = () => { if (lens.value) sendCtl(T, "device", lens.value); };
     const qual = el("select", { class: "sm" }, ...["low", "medium", "high"].map(q => el("option", { value: q, text: q[0].toUpperCase() + q.slice(1) })));
@@ -921,16 +1102,18 @@
       removeTile(T.camId, false); send("cams-changed", {});
     } });
     ctl.append(
-      crow("Camera", bFront, bBack, bUW),
+      crow("Camera", bFront, bBack, bUW, bTorch),
       crow("Lens", lens),
       crow("Quality", qual),
       crow("Zoom", zoom, zval),
       crow("Motion sens.", sens),
       el("label", { class: "muted" }, autoRec, " Record 10 s when motion is detected"),
+      el("label", { class: "muted" }, alertsChk, " Telegram alert on motion (detected on the camera itself)"),
+      el("label", { class: "muted" }, sharedChk, " Visible to guests"),
       crow("", forget)
     );
 
-    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl };
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk };
     video.addEventListener("playing", () => { T.live = true; renderTileHead(T); });
   }
 
@@ -940,7 +1123,15 @@
     e.nameB.textContent = T.name;
     e.dot.className = "dot " + (T.live ? "ok" : T.online ? "warn" : "bad");
     const res = T.state && T.state.res ? " · " + T.state.res + (T.state.fps ? " @" + T.state.fps : "") : "";
-    e.stat.textContent = T.live ? "live" + res : T.online ? "connecting…" : "offline";
+    let q = "";
+    if (T.live && T.q) q = " · " + T.q.label + " · " + (T.q.kbps >= 1000 ? (T.q.kbps / 1000).toFixed(1) + " Mbps" : Math.round(T.q.kbps) + " kbps");
+    e.stat.textContent = T.live ? "live" + res + q : T.online ? "connecting…" : "offline";
+    const b = T.batt;
+    if (T.online && b && b.level != null) {
+      e.batt.textContent = (b.charging ? "⚡" : "🔋") + b.level + "%";
+      e.batt.classList.toggle("low", b.level <= 20 && !b.charging);
+      e.batt.classList.remove("hidden");
+    } else e.batt.classList.add("hidden");
     e.off.textContent = T.online ? "Connecting…" : (channelReady ? "Camera offline" : "Live link not connected");
     e.off.classList.toggle("hidden", T.live);
   }
@@ -960,7 +1151,7 @@
       renderTileHead(T);
     });
     // a camera we don't know yet came online (registered from another device): refresh the list
-    if (cams.some(c => !registry.has(c.camId)) && Date.now() - lastPresenceLoad > 4000) { lastPresenceLoad = Date.now(); loadCamerasSoon(); }
+    if (!(auth && auth.is_guest) && cams.some(c => !registry.has(c.camId)) && Date.now() - lastPresenceLoad > 4000) { lastPresenceLoad = Date.now(); loadCamerasSoon(); }
     refreshAddSelect(cams);
   }
 
@@ -981,7 +1172,15 @@
     if (T.pc && !bad && since < 15000) return;
     if (!T.pc && since < 4500) return;
     T.lastJoin = Date.now();
-    send("viewer-join", { to: T.peerId, camId: T.camId });
+    sendJoin(T);
+  }
+  async function sendJoin(T) {
+    const p = { to: T.peerId, camId: T.camId };
+    if (auth && auth.control_key && window.crypto && crypto.subtle) {
+      p.ts = Date.now();
+      p.sig = await hmac(auth.control_key, ["join", T.camId, myId, p.ts].join("|"));
+    }
+    send("viewer-join", p);
   }
   setInterval(() => tiles.forEach(connectTile), 5000);
 
@@ -1000,7 +1199,7 @@
   function resetTilePc(T) {
     if (T.rec) stopRecord(T);
     if (T.pc) { try { T.pc.close(); } catch {} }
-    T.pc = null; T.ice = []; T.remoteSet = false; T.live = false; T.stream = null;
+    T.pc = null; T.ice = []; T.remoteSet = false; T.live = false; T.stream = null; T.stat = null; T.q = null;
     if (T.el) { T.el.video.srcObject = null; renderTileHead(T); }
   }
 
@@ -1012,7 +1211,7 @@
     if (!T) return;
     if (T.rec) stopRecord(T);
     if (T.pc) { try { T.pc.close(); } catch {} }
-    T.ice = []; T.remoteSet = false; T.live = false;
+    T.ice = []; T.remoteSet = false; T.live = false; T.stat = null; T.q = null;
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS.concat(TURN_SERVERS) });
     T.pc = pc;
     pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: p.from, candidate: e.candidate.toJSON() }); };
@@ -1055,9 +1254,13 @@
   }
 
   /* ---- remote control from the tile ---- */
-  function sendCtl(T, cmd, value) {
+  async function sendCtl(T, cmd, value) {
     if (!T.peerId || !T.online) return wallNote(T.name + " is offline.", "err");
-    send("camera-control", { to: T.peerId, camId: T.camId, cmd, value });
+    if (!auth.control_key) return wallNote("View-only account: controls are disabled.", "err");
+    if (!(window.crypto && crypto.subtle)) return wallNote("Controls need a secure (https) page.", "err");
+    const ts = Date.now();
+    const sig = await hmac(auth.control_key, ["ctl", T.camId, cmd, String(value ?? ""), myId, ts].join("|"));
+    send("camera-control", { to: T.peerId, camId: T.camId, cmd, value, ts, sig });
   }
 
   function onCameraState(p) {
@@ -1088,8 +1291,168 @@
       T.digital = true;
     }
     e.zval.textContent = (+e.zoom.value).toFixed(1) + "×" + (T.digital ? " digital" : "");
+    T.batt = st.battery || null;
+    e.bTorch.classList.toggle("hidden", !(st.torch && st.torch.supported));
+    e.bTorch.classList.toggle("on", !!(st.torch && st.torch.on));
+    e.alertsChk.checked = !!(st.alerts && st.alerts.motion);
     if (st.notice) wallNote(T.name + ": " + st.notice, "err");
     renderTileHead(T);
+  }
+
+  function onCameraMotion(p) {
+    const T = p && tiles.get(p.camId);
+    if (!T) return;
+    T.el.motB.classList.remove("hidden"); T.el.root.classList.add("alert");
+    clearTimeout(T.camMotTimer);
+    T.camMotTimer = setTimeout(() => { if (!T.motion.on) { T.el.motB.classList.add("hidden"); T.el.root.classList.remove("alert"); } }, 3000);
+    const v = T.el.video;
+    if (T.live && v.videoWidth && Date.now() - (T.lastCamEvt || 0) > 15000) {
+      T.lastCamEvt = Date.now();
+      const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext("2d").drawImage(v, 0, 0);
+      addMotionEvent(T.name, c.toDataURL("image/jpeg", 0.8));
+    }
+  }
+
+  /* ---- connection quality + battery (viewer measures what it actually receives) ---- */
+  async function statsTick(T) {
+    if (!T.pc || !T.live) return;
+    try {
+      const rep = await T.pc.getStats();
+      let inb = null, rtt = null;
+      rep.forEach(r => {
+        if (r.type === "inbound-rtp" && r.kind === "video") inb = r;
+        if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime;
+      });
+      if (!inb) return;
+      const now = performance.now(), prev = T.stat;
+      T.stat = { t: now, bytes: inb.bytesReceived, lost: inb.packetsLost, recv: inb.packetsReceived };
+      if (!prev || inb.bytesReceived < prev.bytes) return;       // first sample, or the connection was replaced
+      const dt = (now - prev.t) / 1000;
+      const kbps = (inb.bytesReceived - prev.bytes) * 8 / dt / 1000;
+      const dRecv = inb.packetsReceived - prev.recv, dLost = Math.max(0, inb.packetsLost - prev.lost);
+      const loss = dRecv + dLost > 0 ? dLost / (dRecv + dLost) * 100 : 0;
+      const fps = inb.framesPerSecond || 0;
+      const label = loss > 8 || (fps && fps < 5) ? "poor" : loss > 2 || (fps && fps < 12) ? "fair" : "good";
+      T.q = { kbps, loss, fps, rtt: rtt != null ? rtt * 1000 : null, label };
+      renderTileHead(T);
+    } catch {}
+  }
+  setInterval(() => tiles.forEach(statsTick), 2000);
+
+  /* ---- wall order + saved layouts ---- */
+  let layouts = [];
+  const currentOrder = () => [...$("wall").children].map(n => [...tiles.values()].find(T => T.el.root === n)).filter(Boolean).map(T => T.camId);
+  function setOrder(ids) { if (auth) jset(LS.order + auth.username, ids); }
+  function applyOrder() {
+    if (!auth) return;
+    const saved = jget(LS.order + auth.username, []);
+    const ids = [...saved.filter(id => tiles.has(id)), ...[...tiles.keys()].filter(id => !saved.includes(id))];
+    ids.forEach(id => $("wall").appendChild(tiles.get(id).el.root));
+  }
+  function moveTile(id, dir) {
+    const ids = currentOrder(), i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setOrder(ids); applyOrder();
+  }
+  async function loadLayouts() {
+    const { data, error } = await rpc("campanel_layouts_list", tok());
+    if (error) return;
+    layouts = data || []; renderLayoutSel();
+  }
+  function renderLayoutSel() {
+    const sel = $("layoutSel"), cur = sel.value;
+    sel.innerHTML = "";
+    sel.appendChild(el("option", { value: "", text: "Layouts…" }));
+    layouts.forEach(l => sel.appendChild(el("option", { value: l.name, text: l.name })));
+    if (layouts.some(l => l.name === cur)) sel.value = cur;
+  }
+  async function saveLayout() {
+    const name = (prompt("Name for this layout (cameras on the wall, their order and grid size):") || "").trim();
+    if (!name) return;
+    const r = await rpc("campanel_layout_save", { ...tok(), p_name: name, p_data: { cols: +$("gridCols").value, cams: currentOrder() } });
+    if (r.error) return wallNote(errText(r.error), "err");
+    await loadLayouts(); $("layoutSel").value = name;
+    wallNote("Layout “" + name + "” saved.", "ok");
+  }
+  async function deleteLayout() {
+    const n = $("layoutSel").value;
+    if (!n || !confirm("Delete layout “" + n + "”?")) return;
+    await rpc("campanel_layout_delete", { ...tok(), p_name: n });
+    await loadLayouts();
+  }
+  function applyLayout(name) {
+    const l = layouts.find(x => x.name === name);
+    if (!l) return;
+    const d = l.data || {}, want = new Set(d.cams || []);
+    $("gridCols").value = String(d.cols || 0); applyCols();
+    registry.forEach((c, id) => {
+      const on = want.has(id);
+      if (c.on_wall !== on) { c.on_wall = on; rpc("campanel_camera_set_wall", { ...tok(), p_cam_id: id, p_on_wall: on }); }
+    });
+    jset(LS.reg + auth.username, [...registry.values()]);
+    setOrder(d.cams || []); syncWall();
+  }
+
+  /* ---- Telegram + guests (Alerts & sharing tab) ---- */
+  async function fn(action, extra) {
+    try {
+      const r = await fetch(SUPABASE_URL + "/functions/v1/campanel-alert", {
+        method: "POST", headers: { "Content-Type": "application/json", apikey: anonKey() },
+        body: JSON.stringify({ action, token: auth ? auth.token : "", ...(extra || {}) })
+      });
+      return await r.json();
+    } catch { return { error: "network" }; }
+  }
+  let tgPoll = null;
+  async function refreshShare() {
+    if (!auth || auth.is_guest) return;
+    const [st, gl] = await Promise.all([fn("status"), rpc("campanel_guests_list", tok())]);
+    if (st.error === "invalid_session") return logout(ERR.invalid_session);
+    const chip = $("tgStatus");
+    let state = "checking…", cls = "chip";
+    if (st.error) { state = "can't reach the alert service"; cls = "chip bad"; }
+    else if (!st.bot_configured) { state = "bot not set up on the server yet"; cls = "chip bad"; }
+    else if (st.linked) { state = "connected"; cls = "chip ok"; }
+    else state = "not connected";
+    chip.textContent = "Telegram: " + state; chip.className = cls;
+    $("btnTgConnect").classList.toggle("hidden", !(st.bot_configured && !st.linked));
+    $("btnTgTest").classList.toggle("hidden", !st.linked);
+    $("btnTgUnlink").classList.toggle("hidden", !st.linked);
+    renderGuests(gl.data || []);
+  }
+  async function tgConnect() {
+    setMsg($("tgMsg"), "Creating link…");
+    const r = await fn("link_start");
+    if (r.error) return setMsg($("tgMsg"), ERR[r.error] || "Could not reach Telegram (" + r.error + ").", "err");
+    const a = $("tgLink"); a.href = r.url; a.textContent = "Open Telegram and press START"; a.classList.remove("hidden");
+    try { window.open(r.url, "_blank", "noopener"); } catch {}
+    setMsg($("tgMsg"), "Waiting for you to press START in Telegram…");
+    const t0 = Date.now(); clearInterval(tgPoll);
+    tgPoll = setInterval(async () => {
+      const c = await fn("link_check");
+      if (c.linked) { clearInterval(tgPoll); a.classList.add("hidden"); setMsg($("tgMsg"), "Telegram connected ✅", "ok"); refreshShare(); }
+      else if (c.error || Date.now() - t0 > 120000) { clearInterval(tgPoll); setMsg($("tgMsg"), c.error ? "Link failed: " + c.error : "Timed out. Press Connect again.", "err"); }
+    }, 3000);
+  }
+  function renderGuests(list) {
+    const body = $("gRows"); body.innerHTML = "";
+    list.forEach(g => body.appendChild(el("tr", null, el("td", { class: "mono", text: g.username }), el("td", { class: "mono", text: g.pin }),
+      el("td", null, el("button", { class: "danger sm", text: "Delete", onclick: async () => {
+        if (!confirm("Delete guest login '" + g.username + "'?")) return;
+        const r = await rpc("campanel_guest_delete", { ...tok(), p_guest: g.username });
+        setMsg($("gMsg"), r.error ? errText(r.error) : "Guest deleted.", r.error ? "err" : "ok");
+        refreshShare();
+      } })))));
+    if (!list.length) body.innerHTML = '<tr><td colspan="3" class="muted">No guests yet.</td></tr>';
+  }
+  async function createGuest() {
+    const r = await rpc("campanel_guest_create", { ...tok(), p_name: $("gName").value.trim(), p_pin: $("gPin").value.trim() });
+    if (r.error) return setMsg($("gMsg"), errText(r.error), "err");
+    setMsg($("gMsg"), "Guest created. They sign in with username “" + r.data + "” and the PIN you set. Now share cameras from each tile's ⚙ Controls.", "ok");
+    $("gName").value = ""; $("gPin").value = "";
+    refreshShare();
   }
 
   function onZoomInput(T) {
@@ -1251,6 +1614,16 @@
   };
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
   $("btnAdminPin").onclick = updateMyPin;
+  $("btnTgConnect").onclick = tgConnect;
+  $("btnTgTest").onclick = async () => { const r = await fn("test"); setMsg($("tgMsg"), r.ok ? "Test alert sent. Check Telegram." : (ERR[r.error] || "Failed: " + (r.error || "unknown")), r.ok ? "ok" : "err"); };
+  $("btnTgUnlink").onclick = async () => { if (!confirm("Disconnect Telegram alerts?")) return; await rpc("campanel_tg_unlink", tok()); setMsg($("tgMsg"), "Disconnected."); refreshShare(); };
+  $("btnGuestAdd").onclick = createGuest;
+  $("btnLayoutSave").onclick = saveLayout;
+  $("btnLayoutDel").onclick = deleteLayout;
+  $("layoutSel").onchange = () => { if ($("layoutSel").value) applyLayout($("layoutSel").value); };
+  $("camMotion").onchange = () => { saveCamPrefs(); if (localStream) { $("camMotion").checked ? startCamMotion() : stopCamMotion(); broadcastState(); } };
+  $("camSens").oninput = () => { camMotion.sens = +$("camSens").value; saveCamPrefs(); };
+  $("camOffline").onchange = () => { saveCamPrefs(); if (localStream) rpc("campanel_camera_set_alert_offline", { ...tok(), p_cam_id: camId, p_on: $("camOffline").checked }); };
 
   $("btnStart").onclick = startCast;
   $("btnStopCast").onclick = () => stopCast(false);
@@ -1295,7 +1668,17 @@
   const reviveLink = () => { if (auth && sb && !channelReady) openSignalChannel(); };
   window.addEventListener("online", () => { reviveLink(); loadCameras(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { reviveLink(); if (auth) loadCamerasSoon(); } });
-  window.addEventListener("beforeunload", () => { try { if (localStream) send("broadcaster-stop", { camId }); } catch {} });
+  window.addEventListener("beforeunload", () => {
+    try {
+      if (localStream) {
+        send("broadcaster-stop", { camId });
+        // closing the page on purpose is not an outage: mark the camera inactive so no "offline" alert is sent
+        fetch(SUPABASE_URL + "/rest/v1/rpc/campanel_camera_set_active", { method: "POST", keepalive: true,
+          headers: { "Content-Type": "application/json", apikey: anonKey() },
+          body: JSON.stringify({ p_token: auth.token, p_cam_id: camId, p_active: false }) });
+      }
+    } catch {}
+  });
 
   (async function boot() {
     initClient();
