@@ -1409,10 +1409,10 @@
   async function refreshShare() {
     if (!auth || auth.is_guest) return;
     const [st, gl] = await Promise.all([fn("status"), rpc("campanel_guests_list", tok())]);
-    if (st.error === "invalid_session") return logout(ERR.invalid_session);
+    // never sign the user out because of the alert service: the session itself is checked by the database calls above
     const chip = $("tgStatus");
     let state = "checking…", cls = "chip";
-    if (st.error) { state = "can't reach the alert service"; cls = "chip bad"; }
+    if (st.error) { state = st.error === "invalid_session" ? "alert service could not verify this session" : "can't reach the alert service"; cls = "chip bad"; }
     else if (!st.bot_configured) { state = "bot not set up on the server yet"; cls = "chip bad"; }
     else if (st.linked) { state = "connected"; cls = "chip ok"; }
     else state = "not connected";

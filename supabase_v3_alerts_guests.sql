@@ -262,3 +262,10 @@ begin
     execute format('grant execute on function %s to anon, authenticated', f);
   end loop;
 end $$;
+
+-- the edge function uses the service_role key: give it access to the (otherwise locked) tables
+grant select, insert, update, delete on
+  public.campanel_accounts, public.campanel_sessions, public.campanel_logs, public.campanel_tokens,
+  public.campanel_login_attempts, public.campanel_cameras, public.campanel_layouts, public.campanel_config
+to service_role;
+grant usage, select on all sequences in schema public to service_role;
