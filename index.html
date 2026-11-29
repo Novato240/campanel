@@ -353,7 +353,7 @@
   const LS = {
     key: "campanel_anon_key", auth: "campanel_auth", tab: "campanel_tab", theme: "campanel_theme",
     camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_",
-    order: "campanel_order_", camPrefs: "campanel_cam_prefs"
+    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_"
   };
 
   /* ============ HELPERS ============ */
@@ -1049,6 +1049,8 @@
     tiles.set(id, T);
     buildTile(T);
     { const c = registry.get(id); if (c) T.el.sharedChk.checked = !!c.shared; }
+    T.rot = (jget(LS.rot + (auth ? auth.username : ""), {})[id]) || 0;
+    applyTransform(T);
     $("wall").appendChild(T.el.root);
     renderTileHead(T);
     keepAwake();
@@ -1093,12 +1095,14 @@
     const off = el("div", { class: "offl", text: "Offline" });
     const vwrap = el("div", { class: "vwrap" }, video, recB, motB, off);
 
+    const bRot = el("button", { class: "sec sm", text: "⟳ Rotate", title: "Rotate this view 90° (only changes how you see it)", onclick: () => rotateTile(T) });
     const bRec = el("button", { class: "sec sm owner-only", text: "⏺ Record", onclick: () => toggleRecord(T) });
     const bMot = el("button", { class: "sec sm owner-only", text: "Motion: off", onclick: () => toggleMotion(T) });
     const ctl = el("div", { class: "tctl hidden" });
     const bar = el("div", { class: "tbar" },
       el("button", { class: "sec sm owner-only", text: "📸 Screenshot", onclick: () => snapshot(T) }),
       bRec, bMot,
+      bRot,
       el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
       el("button", { class: "sec sm owner-only", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
 
@@ -1144,7 +1148,8 @@
       crow("", forget)
     );
 
-    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk };
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot };
+    if (window.ResizeObserver) new ResizeObserver(() => applyTransform(T)).observe(vwrap);
     video.addEventListener("playing", () => { T.live = true; renderTileHead(T); });
   }
 
@@ -1316,7 +1321,7 @@
       T.digital = false;
       e.zoom.min = st.zoom.min; e.zoom.max = st.zoom.max; e.zoom.step = st.zoom.step;
       if (document.activeElement !== e.zoom) e.zoom.value = st.zoom.value;
-      e.video.style.transform = "";
+      applyTransform(T);
     } else {
       if (!T.digital || e.zoom.max !== "4") { e.zoom.min = 1; e.zoom.max = 4; e.zoom.step = 0.1; e.zoom.value = 1; }
       T.digital = true;
@@ -1486,10 +1491,27 @@
     refreshShare();
   }
 
+  // one place computes the video transform: rotation (view only) + digital zoom, fitted so a rotated picture never gets cropped
+  function applyTransform(T) {
+    const e = T.el;
+    if (!e) return;
+    const rot = T.rot || 0, w = e.vwrap;
+    const zoom = T.digital ? (+e.zoom.value || 1) : 1;
+    const fit = rot % 180 && w.clientWidth ? w.clientHeight / w.clientWidth : 1;
+    e.video.style.transform = rot || zoom !== 1 ? "rotate(" + rot + "deg) scale(" + (zoom * fit) + ")" : "";
+    e.bRot.textContent = rot ? "⟳ " + rot + "°" : "⟳ Rotate";
+    e.bRot.classList.toggle("on", !!rot);
+  }
+  function rotateTile(T) {
+    T.rot = ((T.rot || 0) + 90) % 360;
+    if (auth) { const m = jget(LS.rot + auth.username, {}); m[T.camId] = T.rot; jset(LS.rot + auth.username, m); }
+    applyTransform(T);
+  }
+
   function onZoomInput(T) {
     const v = +T.el.zoom.value;
     T.el.zval.textContent = v.toFixed(1) + "×" + (T.digital ? " digital" : "");
-    if (T.digital) { T.el.video.style.transform = "scale(" + v + ")"; return; }
+    if (T.digital) { applyTransform(T); return; }
     clearTimeout(T.zTimer);
     T.zTimer = setTimeout(() => sendCtl(T, "zoom", v), 120);
   }
@@ -1498,9 +1520,11 @@
   function snapshot(T, quiet) {
     const v = T.el.video;
     if (!T.live || !v.videoWidth) { if (!quiet) wallNote("No live video on " + T.name + ".", "err"); return false; }
+    const rot = T.rot || 0, sw = v.videoWidth, sh = v.videoHeight;
     const c = document.createElement("canvas");
-    c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext("2d").drawImage(v, 0, 0);
+    c.width = rot % 180 ? sh : sw; c.height = rot % 180 ? sw : sh;
+    const g = c.getContext("2d");
+    g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(v, -sw / 2, -sh / 2);
     c.toBlob(b => { if (b) downloadBlob(b, safe(T.name) + "-" + stamp() + ".png"); }, "image/png");
     return true;
   }
