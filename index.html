@@ -353,7 +353,7 @@
   const LS = {
     key: "campanel_anon_key", auth: "campanel_auth", tab: "campanel_tab", theme: "campanel_theme",
     camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_",
-    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_", fill: "campanel_fill_"
+    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_", fill: "campanel_fill_", night: "campanel_night_"
   };
 
   /* ============ HELPERS ============ */
@@ -668,7 +668,7 @@
   const camPrefs = { facing: "user", deviceId: null, quality: "medium" };
   const camName = () => ($("camName").value.trim() || deviceLabel).slice(0, 40);
 
-  let camShared = false, torchOn = false, battery = null, castTimer = null, motionNoted = false;
+  let camShared = false, torchOn = false, nightOn = false, battery = null, castTimer = null, motionNoted = false;
   const enc = new TextEncoder();
   async function hmac(key, msg) {
     const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -780,6 +780,17 @@
 
   function initBattery() { if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; }).catch(() => {}); }
   const batteryInfo = () => battery ? { level: Math.round(battery.level * 100), charging: battery.charging } : null;
+  async function setNightSensor(on) {
+    const t = localStream.getVideoTracks()[0], caps = t.getCapabilities ? t.getCapabilities() : {};
+    if (!caps.exposureCompensation) return "This camera does not allow an exposure boost here (many Android phones do; iPhone Safari does not). The viewer's 🌙 Night button still works.";
+    const adv = {};
+    if (on) {
+      if (caps.exposureMode && caps.exposureMode.includes("continuous")) adv.exposureMode = "continuous";
+      adv.exposureCompensation = caps.exposureCompensation.max;
+    } else adv.exposureCompensation = Math.min(caps.exposureCompensation.max, Math.max(caps.exposureCompensation.min, 0));
+    await t.applyConstraints({ advanced: [adv] });
+    nightOn = on; return "";
+  }
   async function setTorch(on) {
     const t = localStream.getVideoTracks()[0], caps = t.getCapabilities ? t.getCapabilities() : {};
     if (!caps.torch) return "Flashlight is not available on this camera (usually only the back camera on Android).";
@@ -823,7 +834,7 @@
       const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
       if (s) s.replaceTrack(nt).catch(() => {});
     });
-    localStream = ns; torchOn = false;
+    localStream = ns; torchOn = false; nightOn = false;
     $("localVideo").srcObject = ns;
     peers.forEach(applyBitrate);
     updateCamInfo();
@@ -852,6 +863,7 @@
       res: s.width && s.height ? s.width + "×" + s.height : "", fps: s.frameRate ? Math.round(s.frameRate) : null,
       ultrawide: lenses.some(isUltrawide) || !!(caps.zoom && caps.zoom.min <= 0.6),
       torch: { supported: !!caps.torch, on: torchOn },
+      night: { supported: !!caps.exposureCompensation, on: nightOn },
       battery: batteryInfo(),
       alerts: { motion: camMotion.on },
       notice: notice || ""
@@ -900,7 +912,7 @@
     if (localStream) {
       send("broadcaster-stop", { camId });
       rpc("campanel_camera_set_active", { ...tok(), p_cam_id: camId, p_active: false });   // intentional stop: no "offline" alert
-      stopCamMotion(); clearInterval(castTimer); castTimer = null; torchOn = false;
+      stopCamMotion(); clearInterval(castTimer); castTimer = null; torchOn = false; nightOn = false;
       try { channel && channel.untrack(); } catch {}
       localStream.getTracks().forEach(t => t.stop());
       localStream = null;
@@ -962,6 +974,7 @@
         case "quality": notice = await setQuality(p.value); break;
         case "ultrawide": notice = await goUltrawide(); break;
         case "torch":   notice = await setTorch(!!p.value); break;
+        case "night":   notice = await setNightSensor(!!p.value); break;
         case "alerts":  setCamMotion(!!p.value); break;
         default: break;
       }
@@ -1051,6 +1064,7 @@
     { const c = registry.get(id); if (c) T.el.sharedChk.checked = !!c.shared; }
     T.rot = (jget(LS.rot + (auth ? auth.username : ""), {})[id]) || 0;
     T.fill = !!(jget(LS.fill + (auth ? auth.username : ""), {})[id]);
+    T.night = (jget(LS.night + (auth ? auth.username : ""), {})[id]) || 0;
     applyTransform(T);
     $("wall").appendChild(T.el.root);
     renderTileHead(T);
@@ -1098,13 +1112,14 @@
 
     const bRot = el("button", { class: "sec sm", text: "⟳ Rotate", title: "Rotate this view 90° (only changes how you see it)", onclick: () => rotateTile(T) });
     const bFill = el("button", { class: "sec sm", text: "⤢ Fill", title: "Fill the whole tile (crops the edges instead of leaving black bars)", onclick: () => toggleFill(T) });
+    const bNight = el("button", { class: "sec sm", text: "🌙 Night", title: "Night view: brightens a dark picture (cycles Off / Low light / Night / Green)", onclick: () => cycleNight(T) });
     const bRec = el("button", { class: "sec sm owner-only", text: "⏺ Record", onclick: () => toggleRecord(T) });
     const bMot = el("button", { class: "sec sm owner-only", text: "Motion: off", onclick: () => toggleMotion(T) });
     const ctl = el("div", { class: "tctl hidden" });
     const bar = el("div", { class: "tbar" },
       el("button", { class: "sec sm owner-only", text: "📸 Screenshot", onclick: () => snapshot(T) }),
       bRec, bMot,
-      bRot, bFill,
+      bRot, bFill, bNight,
       el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
       el("button", { class: "sec sm owner-only", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
 
@@ -1112,6 +1127,7 @@
     const bBack = el("button", { class: "sec sm", text: "Back", onclick: () => sendCtl(T, "facing", "environment") });
     const bUW = el("button", { class: "sec sm", text: "Ultrawide", onclick: () => sendCtl(T, "ultrawide") });
     const bTorch = el("button", { class: "sec sm hidden", text: "🔦 Torch", onclick: () => sendCtl(T, "torch", !(T.state && T.state.torch && T.state.torch.on)) });
+    const bSensor = el("button", { class: "sec sm hidden", text: "☾ Sensor boost", title: "Ask the camera itself to expose brighter (supported on many Android phones)", onclick: () => sendCtl(T, "night", !(T.state && T.state.night && T.state.night.on)) });
     const alertsChk = el("input", { type: "checkbox" });
     alertsChk.onchange = () => sendCtl(T, "alerts", alertsChk.checked);
     const sharedChk = el("input", { type: "checkbox" });
@@ -1139,7 +1155,7 @@
       removeTile(T.camId, false); send("cams-changed", {});
     } });
     ctl.append(
-      crow("Camera", bFront, bBack, bUW, bTorch),
+      crow("Camera", bFront, bBack, bUW, bTorch, bSensor),
       crow("Lens", lens),
       crow("Quality", qual),
       crow("Zoom", zoom, zval),
@@ -1150,7 +1166,7 @@
       crow("", forget)
     );
 
-    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot, bFill };
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot, bFill, bNight, bSensor };
     if (window.ResizeObserver) new ResizeObserver(() => applyTransform(T)).observe(vwrap);
     video.addEventListener("playing", () => { T.live = true; renderTileHead(T); applyTransform(T); });
     video.addEventListener("loadedmetadata", () => applyTransform(T));
@@ -1335,6 +1351,8 @@
     e.bTorch.classList.toggle("hidden", !(st.torch && st.torch.supported));
     e.bTorch.classList.toggle("on", !!(st.torch && st.torch.on));
     e.alertsChk.checked = !!(st.alerts && st.alerts.motion);
+    e.bSensor.classList.toggle("hidden", !(st.night && st.night.supported));
+    e.bSensor.classList.toggle("on", !!(st.night && st.night.on));
     if (st.notice) wallNote(T.name + ": " + st.notice, "err");
     renderTileHead(T);
   }
@@ -1513,6 +1531,22 @@
     e.bRot.textContent = rot ? "⟳ " + rot + "°" : "⟳ Rotate";
     e.bRot.classList.toggle("on", !!rot);
     e.bFill.classList.toggle("on", !!T.fill);
+    const n = NIGHT[T.night || 0];
+    e.video.style.filter = n.css;
+    e.bNight.textContent = T.night ? "🌙 " + n.name : "🌙 Night";
+    e.bNight.classList.toggle("on", !!T.night);
+  }
+  // brighten a dark picture on the viewer (software only: it lifts the picture, it cannot add detail that is not there)
+  const NIGHT = [
+    { name: "Off", css: "" },
+    { name: "Low light", css: "brightness(1.6) contrast(1.15) saturate(0.85)" },
+    { name: "Night", css: "brightness(2.1) contrast(1.25) saturate(0.55)" },
+    { name: "Green", css: "grayscale(1) brightness(2.0) contrast(1.35) sepia(1) hue-rotate(62deg) saturate(2.2)" }
+  ];
+  function cycleNight(T) {
+    T.night = ((T.night || 0) + 1) % NIGHT.length;
+    if (auth) { const m = jget(LS.night + auth.username, {}); m[T.camId] = T.night; jset(LS.night + auth.username, m); }
+    applyTransform(T);
   }
   function toggleFill(T) {
     T.fill = !T.fill;
@@ -1541,6 +1575,7 @@
     const c = document.createElement("canvas");
     c.width = rot % 180 ? sh : sw; c.height = rot % 180 ? sw : sh;
     const g = c.getContext("2d");
+    if (T.night) g.filter = NIGHT[T.night].css;           // screenshots keep the night look (where the browser supports canvas filters)
     g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(v, -sw / 2, -sh / 2);
     c.toBlob(b => { if (b) downloadBlob(b, safe(T.name) + "-" + stamp() + ".png"); }, "image/png");
     return true;
