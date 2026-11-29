@@ -353,7 +353,7 @@
   const LS = {
     key: "campanel_anon_key", auth: "campanel_auth", tab: "campanel_tab", theme: "campanel_theme",
     camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_",
-    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_"
+    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_", fill: "campanel_fill_"
   };
 
   /* ============ HELPERS ============ */
@@ -1050,6 +1050,7 @@
     buildTile(T);
     { const c = registry.get(id); if (c) T.el.sharedChk.checked = !!c.shared; }
     T.rot = (jget(LS.rot + (auth ? auth.username : ""), {})[id]) || 0;
+    T.fill = !!(jget(LS.fill + (auth ? auth.username : ""), {})[id]);
     applyTransform(T);
     $("wall").appendChild(T.el.root);
     renderTileHead(T);
@@ -1096,13 +1097,14 @@
     const vwrap = el("div", { class: "vwrap" }, video, recB, motB, off);
 
     const bRot = el("button", { class: "sec sm", text: "⟳ Rotate", title: "Rotate this view 90° (only changes how you see it)", onclick: () => rotateTile(T) });
+    const bFill = el("button", { class: "sec sm", text: "⤢ Fill", title: "Fill the whole tile (crops the edges instead of leaving black bars)", onclick: () => toggleFill(T) });
     const bRec = el("button", { class: "sec sm owner-only", text: "⏺ Record", onclick: () => toggleRecord(T) });
     const bMot = el("button", { class: "sec sm owner-only", text: "Motion: off", onclick: () => toggleMotion(T) });
     const ctl = el("div", { class: "tctl hidden" });
     const bar = el("div", { class: "tbar" },
       el("button", { class: "sec sm owner-only", text: "📸 Screenshot", onclick: () => snapshot(T) }),
       bRec, bMot,
-      bRot,
+      bRot, bFill,
       el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
       el("button", { class: "sec sm owner-only", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
 
@@ -1148,9 +1150,11 @@
       crow("", forget)
     );
 
-    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot };
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot, bFill };
     if (window.ResizeObserver) new ResizeObserver(() => applyTransform(T)).observe(vwrap);
-    video.addEventListener("playing", () => { T.live = true; renderTileHead(T); });
+    video.addEventListener("playing", () => { T.live = true; renderTileHead(T); applyTransform(T); });
+    video.addEventListener("loadedmetadata", () => applyTransform(T));
+    video.addEventListener("resize", () => applyTransform(T));
   }
 
   function renderTileHead(T) {
@@ -1495,12 +1499,25 @@
   function applyTransform(T) {
     const e = T.el;
     if (!e) return;
-    const rot = T.rot || 0, w = e.vwrap;
+    const rot = T.rot || 0, v = e.video, w = e.vwrap;
     const zoom = T.digital ? (+e.zoom.value || 1) : 1;
-    const fit = rot % 180 && w.clientWidth ? w.clientHeight / w.clientWidth : 1;
-    e.video.style.transform = rot || zoom !== 1 ? "rotate(" + rot + "deg) scale(" + (zoom * fit) + ")" : "";
+    const vw = v.videoWidth, vh = v.videoHeight, W = w.clientWidth, H = w.clientHeight;
+    let k = 1;                                          // how much bigger than the browser's own "contain" fit the picture must be
+    if (vw && vh && W && H) {
+      const base = Math.min(W / vw, H / vh);            // what object-fit:contain already draws
+      const dw = rot % 180 ? vh : vw, dh = rot % 180 ? vw : vh;     // picture size as the viewer sees it (after rotation)
+      const want = T.fill ? Math.max(W / dw, H / dh) : Math.min(W / dw, H / dh);
+      k = want / base;
+    }
+    e.video.style.transform = rot || zoom !== 1 || Math.abs(k - 1) > 0.001 ? "rotate(" + rot + "deg) scale(" + (zoom * k) + ")" : "";
     e.bRot.textContent = rot ? "⟳ " + rot + "°" : "⟳ Rotate";
     e.bRot.classList.toggle("on", !!rot);
+    e.bFill.classList.toggle("on", !!T.fill);
+  }
+  function toggleFill(T) {
+    T.fill = !T.fill;
+    if (auth) { const m = jget(LS.fill + auth.username, {}); m[T.camId] = T.fill; jset(LS.fill + auth.username, m); }
+    applyTransform(T);
   }
   function rotateTile(T) {
     T.rot = ((T.rot || 0) + 90) % 360;
