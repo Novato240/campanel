@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CamPanel</title>
 <meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CamPanel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23ff5a1f' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff5a1f'/%3E%3C/svg%3E">
 <script>
   // apply saved / system theme before first paint
@@ -107,6 +113,11 @@
   .rec,.mot{position:absolute;top:9px;font:700 11.5px var(--mono);letter-spacing:.06em;padding:3px 8px;border-radius:4px;color:#fff;z-index:3}
   .rec{left:9px;background:#c62828} .mot{right:9px;background:var(--bad)}
   .offl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#9aa4b1;background:#000c;font:12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;z-index:1}
+  .zbox{position:absolute;border:2px dashed var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.42);pointer-events:none;z-index:2}
+  .zdraw{position:absolute;inset:0;z-index:4;cursor:crosshair;touch-action:none;background:rgba(255,90,31,.08)}
+  .zdraw .zhint{position:absolute;left:8px;top:8px;font:11.5px var(--mono);background:rgba(0,0,0,.7);color:#fff;padding:3px 8px;border-radius:4px;pointer-events:none}
+  .zrub{position:absolute;border:2px solid var(--accent);background:rgba(255,90,31,.25);pointer-events:none}
+  .talk{touch-action:none;user-select:none;-webkit-user-select:none}
   .tbar{display:flex;gap:6px;flex-wrap:wrap;padding:9px 11px}
   .tctl{padding:10px 11px 13px;border-top:1px solid var(--line);display:grid;gap:9px}
   .crow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -215,6 +226,21 @@
         </div>
         <div class="row">
           <label class="muted"><input type="checkbox" id="camClip" checked> Also send a ~10 second video clip after the photo</label>
+        </div>
+        <div class="row">
+          <span class="muted mono">motion zone</span><span class="muted" id="camZoneInfo">whole picture</span>
+          <button id="camZoneClear" class="sec sm hidden">Clear zone</button>
+          <span class="muted" style="font-size:12px">(draw it from a viewer tile: ⚙ Controls → Draw zone)</span>
+        </div>
+        <div class="row">
+          <label class="muted"><input type="checkbox" id="camMic"> Send sound from this device's microphone to my viewers (asks for microphone permission when you press Start)</label>
+        </div>
+        <div class="row">
+          <label class="muted"><input type="checkbox" id="camTalk"> Let me talk through this device (my own signed-in viewers can speak, it plays on this phone's speaker)</label>
+        </div>
+        <div class="row">
+          <button id="btnInstall" class="sec sm hidden">Install CamPanel on this device</button>
+          <span class="muted" style="font-size:12px" id="installHint">Installing runs it full-screen like an app and keeps the screen awake while the camera is running. On iPhone: Share → Add to Home Screen.</span>
         </div>
         <div class="row">
           <label class="muted"><input type="checkbox" id="camOffline" checked> Alert me on Telegram if this camera goes offline unexpectedly</label>
@@ -665,7 +691,7 @@
   let localStream = null;
   const peers = new Map();
   const castIce = new Map();
-  const camPrefs = { facing: "user", deviceId: null, quality: "medium" };
+  const camPrefs = { facing: "user", deviceId: null, quality: "medium", mic: false };
   const camName = () => ($("camName").value.trim() || deviceLabel).slice(0, 40);
 
   let camShared = false, torchOn = false, nightOn = false, battery = null, castTimer = null, motionNoted = false;
@@ -704,11 +730,37 @@
   /* camera-side prefs + motion detection (runs on this device, so alerts work with no viewer open) */
   function loadCamPrefs() {
     const p = jget(LS.camPrefs, { motion: false, sens: 60, offline: true, clip: true });
+    $("camMic").checked = !!p.mic; $("camTalk").checked = !!p.talk; camZone = parseZone(p.zone); updateZoneInfo();
     $("camClip").checked = p.clip !== false;
     $("camMotion").checked = !!p.motion; $("camSens").value = String(p.sens || 60); camMotion.sens = +$("camSens").value;
     $("camOffline").checked = p.offline !== false;
   }
-  const saveCamPrefs = () => jset(LS.camPrefs, { motion: $("camMotion").checked, sens: +$("camSens").value, offline: $("camOffline").checked, clip: $("camClip").checked });
+  const saveCamPrefs = () => jset(LS.camPrefs, { motion: $("camMotion").checked, sens: +$("camSens").value, offline: $("camOffline").checked, clip: $("camClip").checked, mic: $("camMic").checked, talk: $("camTalk").checked, zone: camZone ? camZone.join(",") : "" });
+  let camZone = null;      // motion zone [x, y, w, h] as fractions of the picture, or null = whole picture
+  function parseZone(v) {
+    if (Array.isArray(v)) v = v.join(",");
+    if (typeof v !== "string" || !v) return null;
+    const a = v.split(",").map(Number);
+    if (a.length !== 4 || a.some(n => !isFinite(n))) return null;
+    const x = Math.min(1, Math.max(0, a[0])), y = Math.min(1, Math.max(0, a[1]));
+    const w = Math.min(1 - x, Math.max(0, a[2])), h = Math.min(1 - y, Math.max(0, a[3]));
+    return w < 0.03 || h < 0.03 ? null : [x, y, w, h].map(n => Math.round(n * 1000) / 1000);
+  }
+  // % of cells that changed between two 64x48 grayscale frames, counted only inside the zone
+  function motionPct(g, prev, zone) {
+    let x0 = 0, y0 = 0, x1 = 64, y1 = 48;
+    if (zone) {
+      x0 = Math.min(63, Math.floor(zone[0] * 64)); y0 = Math.min(47, Math.floor(zone[1] * 48));
+      x1 = Math.min(64, Math.max(x0 + 1, Math.ceil((zone[0] + zone[2]) * 64))); y1 = Math.min(48, Math.max(y0 + 1, Math.ceil((zone[1] + zone[3]) * 48)));
+    }
+    let ch = 0, n = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { n++; if (Math.abs(g[y * 64 + x] - prev[y * 64 + x]) > 25) ch++; }
+    return n ? ch / n * 100 : 0;
+  }
+  function updateZoneInfo() {
+    $("camZoneInfo").textContent = camZone ? "only inside a box (" + Math.round(camZone[2] * 100) + "% × " + Math.round(camZone[3] * 100) + "% of the picture)" : "whole picture";
+    $("camZoneClear").classList.toggle("hidden", !camZone);
+  }
   const camMotion = { on: false, sens: 60, timer: null, prev: null, ctx: null, hits: 0, last: 0 };
   function startCamMotion() {
     stopCamMotion();
@@ -730,10 +782,8 @@
     const d = camMotion.ctx.getImageData(0, 0, 64, 48).data, g = new Uint8Array(64 * 48);
     for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
     if (camMotion.prev) {
-      let ch = 0;
-      for (let k = 0; k < g.length; k++) if (Math.abs(g[k] - camMotion.prev[k]) > 25) ch++;
       const need = 10 - camMotion.sens * 0.095;
-      camMotion.hits = (ch / g.length * 100) >= need ? camMotion.hits + 1 : 0;
+      camMotion.hits = motionPct(g, camMotion.prev, camZone) >= need ? camMotion.hits + 1 : 0;
       if (camMotion.hits >= 2) { camMotion.hits = 0; onCamMotion(); }
     }
     camMotion.prev = g;
@@ -760,7 +810,9 @@
     if (!mime) return;
     clipBusy = true;
     try {
-      const mr = new MediaRecorder(localStream, { mimeType: mime, videoBitsPerSecond: 1500000 }), chunks = [];
+      let mr, chunks = [];
+      try { mr = new MediaRecorder(localStream, { mimeType: mime, videoBitsPerSecond: 1500000 }); }
+      catch { mr = new MediaRecorder(new MediaStream(localStream.getVideoTracks()), { mimeType: mime, videoBitsPerSecond: 1500000 }); }
       mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       const done = new Promise(res => { mr.onstop = res; });
       mr.start(1000);
@@ -805,7 +857,7 @@
     else v.facingMode = { ideal: camPrefs.facing };
     return v;
   }
-  const acquire = () => navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false });
+  const acquire = () => navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: camPrefs.mic ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false });
 
   function applyBitrate(pc) {
     const br = QUALITY[camPrefs.quality].br;
@@ -833,6 +885,9 @@
     peers.forEach(pc => {
       const s = pc.getSenders().find(x => x.track && x.track.kind === "video");
       if (s) s.replaceTrack(nt).catch(() => {});
+      const na = ns.getAudioTracks()[0] || null;
+      const at = pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === "audio");
+      if (at && at.sender.track) at.sender.replaceTrack(na).catch(() => {});
     });
     localStream = ns; torchOn = false; nightOn = false;
     $("localVideo").srcObject = ns;
@@ -864,6 +919,7 @@
       ultrawide: lenses.some(isUltrawide) || !!(caps.zoom && caps.zoom.min <= 0.6),
       torch: { supported: !!caps.torch, on: torchOn },
       night: { supported: !!caps.exposureCompensation, on: nightOn },
+      mic: { on: !!(localStream && localStream.getAudioTracks().length) }, talk: $("camTalk").checked, zone: camZone ? camZone.join(",") : "",
       battery: batteryInfo(),
       alerts: { motion: camMotion.on },
       notice: notice || ""
@@ -890,12 +946,19 @@
     camPrefs.facing = $("camFacing").value;
     camPrefs.quality = $("camQuality").value;
     camPrefs.deviceId = null;
+    camPrefs.mic = $("camMic").checked; saveCamPrefs();
+    let micNote = "";
     try { localStream = await acquire(); }
-    catch (e) { return setMsg($("castMsg"), "Camera error: " + (e.message || e.name), "err"); }
+    catch (e) {
+      if (camPrefs.mic) {                       // microphone refused: carry on with video only
+        camPrefs.mic = false; micNote = " Microphone was not allowed, so there is no sound.";
+        try { localStream = await acquire(); } catch (e2) { return setMsg($("castMsg"), "Camera error: " + (e2.message || e2.name), "err"); }
+      } else return setMsg($("castMsg"), "Camera error: " + (e.message || e.name), "err");
+    }
     const v = $("localVideo");
     v.srcObject = localStream; v.classList.remove("hidden");
     $("btnStart").classList.add("hidden"); $("btnStopCast").classList.remove("hidden");
-    setMsg($("castMsg"), "Camera is live and saved to your account. It appears on the wall of every device you sign in on.", "ok");
+    setMsg($("castMsg"), "Camera is live and saved to your account. It appears on the wall of every device you sign in on." + micNote, "ok");
     keepAwake();
     trackPresence();
     initBattery();
@@ -917,7 +980,7 @@
       localStream.getTracks().forEach(t => t.stop());
       localStream = null;
     }
-    peers.forEach(pc => { try { pc.close(); } catch {} });
+    peers.forEach(pc => { dropTalk(pc); try { pc.close(); } catch {} });
     peers.clear(); castIce.clear(); $("viewerCount").textContent = "0";
     const v = $("localVideo"); v.srcObject = null; v.classList.add("hidden");
     $("btnStopCast").classList.add("hidden"); $("btnStart").classList.remove("hidden");
@@ -928,17 +991,33 @@
   async function onViewerJoin(p) {
     if (!localStream || !p || p.to !== myId || !p.from) return;
     // guests may only watch cameras shared with them; owners prove themselves with a signed request
-    if (!camShared && !(await verifySig(p, ["join", camId]))) return;
+    const owner = await verifySig(p, ["join", camId]);
+    if (!camShared && !owner) return;
     const vid = p.from;
-    if (peers.has(vid)) { try { peers.get(vid).close(); } catch {} peers.delete(vid); }
+    if (peers.has(vid)) { dropTalk(peers.get(vid)); try { peers.get(vid).close(); } catch {} peers.delete(vid); }
     castIce.delete(vid);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS.concat(TURN_SERVERS) });
     peers.set(vid, pc); $("viewerCount").textContent = String(peers.size);
-    localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+    // sound (and talk-back) only go to the owner's own signed-in devices, never to guests
+    const talk = owner && $("camTalk").checked;
+    localStream.getTracks().forEach(t => { if (t.kind === "audio" && !owner) return; pc.addTrack(t, localStream); });
+    if (owner) {
+      let at = pc.getTransceivers().find(x => x.sender.track && x.sender.track.kind === "audio");
+      if (at) at.direction = talk ? "sendrecv" : "sendonly";
+      else if (talk) pc.addTransceiver("audio", { direction: "recvonly" });
+    }
+    pc.ontrack = e => {
+      if (!talk || e.track.kind !== "audio") return;
+      dropTalk(pc);
+      const a = document.createElement("audio");
+      a.autoplay = true; a.srcObject = new MediaStream([e.track]); a.style.display = "none";
+      document.body.appendChild(a); pc._talkEl = a;
+      a.play().catch(() => {});
+    };
     pc.onicecandidate = e => { if (e.candidate) send("webrtc-ice", { to: vid, candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-        try { pc.close(); } catch {}
+        dropTalk(pc); try { pc.close(); } catch {}
         if (peers.get(vid) === pc) { peers.delete(vid); $("viewerCount").textContent = String(peers.size); }
       }
     };
@@ -949,6 +1028,8 @@
       broadcastState("", vid);
     } catch (e) { console.warn("offer failed", e); }
   }
+
+  function dropTalk(pc) { if (pc && pc._talkEl) { try { pc._talkEl.srcObject = null; pc._talkEl.remove(); } catch {} pc._talkEl = null; } }
 
   async function onAnswer(p) {
     if (!p || p.to !== myId) return;
@@ -976,6 +1057,7 @@
         case "torch":   notice = await setTorch(!!p.value); break;
         case "night":   notice = await setNightSensor(!!p.value); break;
         case "alerts":  setCamMotion(!!p.value); break;
+        case "zone":    camZone = parseZone(p.value); camMotion.prev = null; camMotion.hits = 0; saveCamPrefs(); updateZoneInfo(); break;
         default: break;
       }
     } catch (e) { notice = "Failed: " + (e.message || e.name); }
@@ -1108,18 +1190,24 @@
     const recB = el("span", { class: "rec hidden", text: "● REC" });
     const motB = el("span", { class: "mot hidden", text: "MOTION" });
     const off = el("div", { class: "offl", text: "Offline" });
-    const vwrap = el("div", { class: "vwrap" }, video, recB, motB, off);
+    const zbox = el("div", { class: "zbox hidden" });
+    const vwrap = el("div", { class: "vwrap" }, video, zbox, recB, motB, off);
 
     const bRot = el("button", { class: "sec sm", text: "⟳ Rotate", title: "Rotate this view 90° (only changes how you see it)", onclick: () => rotateTile(T) });
     const bFill = el("button", { class: "sec sm", text: "⤢ Fill", title: "Fill the whole tile (crops the edges instead of leaving black bars)", onclick: () => toggleFill(T) });
     const bNight = el("button", { class: "sec sm", text: "🌙 Night", title: "Night view: brightens a dark picture (cycles Off / Low light / Night / Green)", onclick: () => cycleNight(T) });
+    const bSound = el("button", { class: "sec sm hidden", text: "🔇 Sound off", title: "Listen to the camera's microphone", onclick: () => { video.muted = !video.muted; renderTileHead(T); } });
+    const bTalk = el("button", { class: "sec sm talk owner-only hidden", text: "🎤 Hold to talk", title: "Hold down to speak through the camera phone" });
+    bTalk.addEventListener("pointerdown", ev => { ev.preventDefault(); talkStart(T); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(n => bTalk.addEventListener(n, () => talkStop(T)));
+    bTalk.addEventListener("contextmenu", ev => ev.preventDefault());
     const bRec = el("button", { class: "sec sm owner-only", text: "⏺ Record", onclick: () => toggleRecord(T) });
     const bMot = el("button", { class: "sec sm owner-only", text: "Motion: off", onclick: () => toggleMotion(T) });
     const ctl = el("div", { class: "tctl hidden" });
     const bar = el("div", { class: "tbar" },
       el("button", { class: "sec sm owner-only", text: "📸 Screenshot", onclick: () => snapshot(T) }),
       bRec, bMot,
-      bRot, bFill, bNight,
+      bRot, bFill, bNight, bSound, bTalk,
       el("button", { class: "sec sm", text: "⛶", title: "Fullscreen", onclick: () => tileFullscreen(T) }),
       el("button", { class: "sec sm owner-only", text: "⚙ Controls", onclick: () => ctl.classList.toggle("hidden") }));
 
@@ -1148,6 +1236,8 @@
     sens.oninput = () => { T.motion.sens = +sens.value; };
     const autoRec = el("input", { type: "checkbox" });
     autoRec.onchange = () => { T.motion.autoRec = autoRec.checked; };
+    const bZone = el("button", { class: "sec sm", text: "Draw zone", title: "Only watch for motion inside a box you draw on the picture", onclick: () => toggleZoneDraw(T) });
+    const bZoneClr = el("button", { class: "sec sm hidden", text: "Clear zone", onclick: () => sendCtl(T, "zone", "") });
     const forget = el("button", { class: "danger sm", text: "Forget this camera", onclick: async () => {
       if (!confirm("Remove '" + T.name + "' from your account? It will re-register next time it starts.")) return;
       await rpc("campanel_camera_delete", { ...tok(), p_cam_id: T.camId });
@@ -1160,13 +1250,14 @@
       crow("Quality", qual),
       crow("Zoom", zoom, zval),
       crow("Motion sens.", sens),
+      crow("Motion zone", bZone, bZoneClr),
       el("label", { class: "muted" }, autoRec, " Record 10 s when motion is detected"),
       el("label", { class: "muted" }, alertsChk, " Telegram alert on motion (detected on the camera itself)"),
       el("label", { class: "muted" }, sharedChk, " Visible to guests"),
       crow("", forget)
     );
 
-    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot, bFill, bNight, bSensor };
+    T.el = { root: el("div", { class: "tile" }, head, vwrap, bar, ctl), dot, nameB, stat, video, recB, motB, off, vwrap, bRec, bMot, bFront, bBack, lens, qual, zoom, zval, ctl, batt, bTorch, alertsChk, sharedChk, bRot, bFill, bNight, bSensor, bSound, bTalk, zbox, bZone, bZoneClr };
     if (window.ResizeObserver) new ResizeObserver(() => applyTransform(T)).observe(vwrap);
     video.addEventListener("playing", () => { T.live = true; renderTileHead(T); applyTransform(T); });
     video.addEventListener("loadedmetadata", () => applyTransform(T));
@@ -1190,6 +1281,11 @@
     } else e.batt.classList.add("hidden");
     e.off.textContent = T.online ? "Connecting…" : (channelReady ? "Camera offline" : "Live link not connected");
     e.off.classList.toggle("hidden", T.live);
+    const hasA = !!(T.live && T.stream && T.stream.getAudioTracks().length);
+    e.bSound.classList.toggle("hidden", !hasA);
+    e.bSound.textContent = e.video.muted ? "🔇 Sound off" : "🔊 Sound on";
+    e.bSound.classList.toggle("on", !e.video.muted);
+    e.bTalk.classList.toggle("hidden", !(T.live && T.canTalk));
   }
 
   /* ---- presence & connection management ---- */
@@ -1255,7 +1351,7 @@
   function resetTilePc(T) {
     if (T.rec) stopRecord(T);
     if (T.pc) { try { T.pc.close(); } catch {} }
-    T.pc = null; T.ice = []; T.remoteSet = false; T.live = false; T.stream = null; T.stat = null; T.q = null;
+    T.pc = null; T.ice = []; T.remoteSet = false; T.live = false; T.stream = null; T.stat = null; T.q = null; T.canTalk = false; T.talking = false; if (T.micTrack) T.micTrack.enabled = false;
     if (T.el) { T.el.video.srcObject = null; renderTileHead(T); }
   }
 
@@ -1275,6 +1371,7 @@
       T.stream = e.streams[0];
       T.el.video.srcObject = T.stream;
       T.el.video.play().catch(() => {});
+      renderTileHead(T);
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -1288,8 +1385,15 @@
       await pc.setRemoteDescription(p.sdp);
       T.remoteSet = true;
       T.ice.forEach(c => pc.addIceCandidate(c).catch(() => {})); T.ice = [];
+      const atr = pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === "audio");
+      T.canTalk = false;
+      if (atr && auth && auth.control_key) {        // owner devices may talk back through the camera
+        try { atr.direction = "sendrecv"; T.talkSender = atr.sender; if (T.micTrack) atr.sender.replaceTrack(T.micTrack).catch(() => {}); } catch {}
+      }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+      T.canTalk = !!(atr && atr.currentDirection === "sendrecv");
+      renderTileHead(T);
       send("webrtc-answer", { to: p.from, sdp: { type: answer.type, sdp: answer.sdp } });
     } catch (e) { console.warn("offer handling failed", e); }
   }
@@ -1354,6 +1458,7 @@
     e.bSensor.classList.toggle("hidden", !(st.night && st.night.supported));
     e.bSensor.classList.toggle("on", !!(st.night && st.night.on));
     if (st.notice) wallNote(T.name + ": " + st.notice, "err");
+    drawZoneBox(T);
     renderTileHead(T);
   }
 
@@ -1535,7 +1640,85 @@
     e.video.style.filter = n.css;
     e.bNight.textContent = T.night ? "🌙 " + n.name : "🌙 Night";
     e.bNight.classList.toggle("on", !!T.night);
+    drawZoneBox(T);
   }
+  /* ---- talk-back (push to talk) ---- */
+  async function talkStart(T) {
+    if (T.talking || !T.canTalk || !T.talkSender) return;
+    T.talking = true;
+    try {
+      if (!T.micTrack) {
+        const ms = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        T.micTrack = ms.getAudioTracks()[0]; T.micTrack.enabled = false;
+        await T.talkSender.replaceTrack(T.micTrack);
+      }
+      if (!T.talking) return;                       // released while the permission prompt was open
+      T.micTrack.enabled = true;
+      T.el.bTalk.classList.add("on"); T.el.bTalk.textContent = "🎤 Talking…";
+    } catch (e) { T.talking = false; wallNote("Microphone not available: " + (e.message || e.name), "err"); }
+  }
+  function talkStop(T) {
+    if (!T.talking) return;
+    T.talking = false;
+    if (T.micTrack) T.micTrack.enabled = false;
+    T.el.bTalk.classList.remove("on"); T.el.bTalk.textContent = "🎤 Hold to talk";
+  }
+
+  /* ---- motion zone: map between the tile and the raw picture, honoring rotate / fill / digital zoom ---- */
+  function zoneGeom(T) {
+    const v = T.el.video, w = T.el.vwrap, vw = v.videoWidth, vh = v.videoHeight, W = w.clientWidth, H = w.clientHeight;
+    if (!(vw && vh && W && H)) return null;
+    const rot = ((T.rot || 0) % 360 + 360) % 360, base = Math.min(W / vw, H / vh);
+    const dw = rot % 180 ? vh : vw, dh = rot % 180 ? vw : vh;
+    const want = T.fill ? Math.max(W / dw, H / dh) : Math.min(W / dw, H / dh);
+    const s = (T.digital ? (+T.el.zoom.value || 1) : 1) * want / base;
+    const a = rot * Math.PI / 180;
+    return { vw, vh, W, H, base, s, c: Math.round(Math.cos(a)), n: Math.round(Math.sin(a)) };
+  }
+  function frameToView(g, fx, fy) {
+    const x = (fx - 0.5) * g.vw * g.base * g.s, y = (fy - 0.5) * g.vh * g.base * g.s;
+    return [g.W / 2 + x * g.c - y * g.n, g.H / 2 + x * g.n + y * g.c];
+  }
+  function viewToFrame(g, px, py) {
+    const x = px - g.W / 2, y = py - g.H / 2;
+    const rx = (x * g.c + y * g.n) / g.s, ry = (-x * g.n + y * g.c) / g.s;
+    return [Math.min(1, Math.max(0, rx / (g.vw * g.base) + 0.5)), Math.min(1, Math.max(0, ry / (g.vh * g.base) + 0.5))];
+  }
+  function drawZoneBox(T) {
+    const e = T.el, z = T.state && T.state.zone ? parseZone(T.state.zone) : null, g = z && zoneGeom(T);
+    e.bZoneClr.classList.toggle("hidden", !z);
+    if (!z || !g) return e.zbox.classList.add("hidden");
+    const a = frameToView(g, z[0], z[1]), b = frameToView(g, z[0] + z[2], z[1] + z[3]);
+    Object.assign(e.zbox.style, { left: Math.min(a[0], b[0]) + "px", top: Math.min(a[1], b[1]) + "px", width: Math.abs(a[0] - b[0]) + "px", height: Math.abs(a[1] - b[1]) + "px" });
+    e.zbox.classList.remove("hidden");
+  }
+  function toggleZoneDraw(T) {
+    const e = T.el;
+    if (e.zdraw) { e.zdraw.remove(); e.zdraw = null; e.bZone.textContent = "Draw zone"; return; }
+    if (!zoneGeom(T)) return wallNote("Wait for the picture to be live first.", "err");
+    const layer = el("div", { class: "zdraw" }, el("span", { class: "zhint", text: "Drag a box over the area to watch" }));
+    const rub = el("div", { class: "zrub hidden" });
+    layer.appendChild(rub);
+    let start = null;
+    const pt = ev => { const r = layer.getBoundingClientRect(); return [Math.min(r.width, Math.max(0, ev.clientX - r.left)), Math.min(r.height, Math.max(0, ev.clientY - r.top))]; };
+    layer.addEventListener("pointerdown", ev => { ev.preventDefault(); layer.setPointerCapture(ev.pointerId); start = pt(ev); rub.classList.remove("hidden"); });
+    layer.addEventListener("pointermove", ev => {
+      if (!start) return;
+      const q = pt(ev);
+      Object.assign(rub.style, { left: Math.min(start[0], q[0]) + "px", top: Math.min(start[1], q[1]) + "px", width: Math.abs(q[0] - start[0]) + "px", height: Math.abs(q[1] - start[1]) + "px" });
+    });
+    layer.addEventListener("pointerup", ev => {
+      if (!start) return;
+      const q = pt(ev), g = zoneGeom(T), a = viewToFrame(g, start[0], start[1]), b = viewToFrame(g, q[0], q[1]);
+      start = null;
+      const z = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
+      if (z[2] < 0.04 || z[3] < 0.04) { rub.classList.add("hidden"); return wallNote("Box too small. Drag a bigger area.", "err"); }
+      toggleZoneDraw(T);
+      sendCtl(T, "zone", z.map(n => Math.round(n * 1000) / 1000).join(","));
+    });
+    e.vwrap.appendChild(layer); e.zdraw = layer; e.bZone.textContent = "Cancel";
+  }
+
   // brighten a dark picture on the viewer (software only: it lifts the picture, it cannot add detail that is not there)
   const NIGHT = [
     { name: "Off", css: "" },
@@ -1651,9 +1834,7 @@
     const g = new Uint8Array(MW * MH);
     for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
     if (m.prev) {
-      let changed = 0;
-      for (let k = 0; k < g.length; k++) if (Math.abs(g[k] - m.prev[k]) > 25) changed++;
-      const pct = changed / g.length * 100;
+      const pct = motionPct(g, m.prev, T.state && T.state.zone ? parseZone(T.state.zone) : null);
       const need = 10 - m.sens * 0.095;
       m.hits = pct >= need ? m.hits + 1 : 0;
       if (m.hits >= 2) { m.hits = 0; triggerMotion(T); }
@@ -1728,6 +1909,18 @@
   $("btnLayoutSave").onclick = saveLayout;
   $("btnLayoutDel").onclick = deleteLayout;
   $("layoutSel").onchange = () => { if ($("layoutSel").value) applyLayout($("layoutSel").value); };
+  $("camMic").onchange = saveCamPrefs;
+  $("camTalk").onchange = () => { saveCamPrefs(); if (localStream) broadcastState(); };
+  $("camZoneClear").onclick = () => { camZone = null; camMotion.prev = null; saveCamPrefs(); updateZoneInfo(); if (localStream) broadcastState(); };
+
+  /* ---- install as an app (PWA) ---- */
+  let installEv = null;
+  window.addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); installEv = ev; $("btnInstall").classList.remove("hidden"); });
+  $("btnInstall").onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch {} installEv = null; $("btnInstall").classList.add("hidden"); };
+  window.addEventListener("appinstalled", () => { $("btnInstall").classList.add("hidden"); $("installHint").textContent = "Installed."; });
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
   $("camMotion").onchange = () => { saveCamPrefs(); if (localStream) { $("camMotion").checked ? startCamMotion() : stopCamMotion(); broadcastState(); } };
   $("camSens").oninput = () => { camMotion.sens = +$("camSens").value; saveCamPrefs(); };
   $("camClip").onchange = saveCamPrefs;
