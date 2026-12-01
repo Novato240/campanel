@@ -321,6 +321,12 @@
     <!-- ADMIN -->
     <section id="tab-admin" class="hidden">
       <div class="card">
+        <h2>Sign-ups</h2>
+        <label class="muted"><input type="checkbox" id="regOpen" checked> Allow anyone to create an account from the login screen</label>
+        <p class="hint" style="margin:8px 0 0">Turn this off once your accounts exist. Existing accounts keep working, and you can still create guests from “Alerts &amp; sharing”.</p>
+      </div>
+
+      <div class="card">
         <h2>Change my PIN</h2>
         <div class="row">
           <input id="newAdminPin" placeholder="New PIN (min 4 characters)" type="text">
@@ -379,7 +385,7 @@
   const LS = {
     key: "campanel_anon_key", auth: "campanel_auth", tab: "campanel_tab", theme: "campanel_theme",
     camId: "campanel_cam_id", camName: "campanel_cam_name", cols: "campanel_cols", reg: "campanel_reg_",
-    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_", fill: "campanel_fill_", night: "campanel_night_"
+    order: "campanel_order_", camPrefs: "campanel_cam_prefs", rot: "campanel_rot_", fill: "campanel_fill_", night: "campanel_night_", camOn: "campanel_cam_on"
   };
 
   /* ============ HELPERS ============ */
@@ -443,6 +449,7 @@
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && (localStream || tiles.size)) keepAwake();
+    if (document.visibilityState === "visible") reviveCamera();
   });
 
   /* ============ SUPABASE CLIENT + SESSION ============ */
@@ -471,6 +478,7 @@
   const isSessionErr = e => !!e && /invalid_session/.test(e.message || "");
 
   const ERR = {
+    registration_closed: "New accounts are turned off. Ask the owner to create one for you.",
     wrong_credentials: "Wrong username or PIN.",
     too_many_attempts: "Too many wrong attempts. Try again in 10 minutes.",
     exists: "That username is already taken.",
@@ -501,7 +509,12 @@
     cloudOK = !error;
     if (error) setCloud("bad", isNetErr(error) ? "offline" : errText(error));
     else setCloud("ok", "cloud connected");
+    if (!error) refreshRegistrationButton();
     return cloudOK;
+  }
+  async function refreshRegistrationButton() {
+    const { data } = await rpc("campanel_registration_open");
+    $("btnRegister").classList.toggle("hidden", data === false);
   }
 
   /* ============ LOGGING / HEARTBEAT ============ */
@@ -554,7 +567,8 @@
   }
 
   async function logout(msg) {
-    stopCast(true);
+    if (typeof msg !== "string") { try { localStorage.removeItem(LS.camOn); } catch {} }   // a deliberate sign-out also stops auto-resume
+    stopCast(true); autoTried = false;
     removeAllTiles();
     stopHeartbeat();
     if (auth && sb) { try { await sb.rpc("campanel_logout", tok()); } catch {} }
@@ -582,7 +596,8 @@
   /* ============ ADMIN ============ */
   async function refreshAdmin() {
     if (!auth || !auth.is_admin) return;
-    const [acc, ov] = await Promise.all([rpc("campanel_admin_accounts", tok()), rpc("campanel_admin_overview", tok())]);
+    const [acc, ov, reg] = await Promise.all([rpc("campanel_admin_accounts", tok()), rpc("campanel_admin_overview", tok()), rpc("campanel_registration_open")]);
+    if (reg && typeof reg.data === "boolean") $("regOpen").checked = reg.data;
     const body = $("accRows"); body.innerHTML = "";
     if (acc.error) body.appendChild(el("tr", null, el("td", { colspan: "3", class: "muted", text: errText(acc.error) })));
     (acc.data || []).forEach(a => {
@@ -657,6 +672,7 @@
           setSignal("ok", "live link: connected");
           if (localStream) trackPresence();
           onPresence();
+          maybeAutoStart();
         } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
           setSignal("bad", "live link: " + status.toLowerCase().replace("_", " ") + (err && err.message ? " (" + err.message + ")" : "") + " — retrying");
           tiles.forEach(renderTileHead);
@@ -960,18 +976,36 @@
     v.srcObject = localStream; v.classList.remove("hidden");
     $("btnStart").classList.add("hidden"); $("btnStopCast").classList.remove("hidden");
     setMsg($("castMsg"), "Camera is live and saved to your account. It appears on the wall of every device you sign in on." + micNote, "ok");
+    try { localStorage.setItem(LS.camOn, "1"); } catch {}      // remember "camera should be running" so it can resume by itself
     keepAwake();
     trackPresence();
     initBattery();
     await registerCamera();
     if ($("camMotion").checked) startCamMotion();
     clearInterval(castTimer);
-    castTimer = setInterval(async () => { await pingCamera(); broadcastState(); }, 30000);
+    castTimer = setInterval(async () => { await reviveCamera(); await pingCamera(); broadcastState(); }, 30000);
     send("broadcaster-ready", { camId, peerId: myId });
     updateCamInfo();
     logEvent("Camera started: " + camName());
   }
 
+  // resume the camera by itself after a reload / phone restart (if it was running and nobody pressed Stop)
+  let autoTried = false;
+  async function maybeAutoStart() {
+    if (autoTried || localStream || !auth || auth.is_guest) return;
+    let on = false; try { on = localStorage.getItem(LS.camOn) === "1"; } catch {}
+    if (!on) return;
+    autoTried = true;
+    setMsg($("castMsg"), "Resuming the camera…");
+    await startCast();
+    if (!localStream) setMsg($("castMsg"), "Could not restart the camera by itself (the browser may need a tap). Press Start camera.", "err");
+  }
+  // the OS can kill the camera while the phone is locked / app backgrounded: bring it back
+  async function reviveCamera() {
+    if (!localStream || !localStream.getVideoTracks().some(t => t.readyState === "ended")) return;
+    try { await reacquire(); broadcastState(); setMsg($("castMsg"), "Camera was interrupted and has been restarted.", "ok"); }
+    catch (e) { setMsg($("castMsg"), "Camera was interrupted. Press Stop, then Start camera.", "err"); }
+  }
   function stopCast(silent) {
     if (localStream) {
       send("broadcaster-stop", { camId });
@@ -1886,6 +1920,12 @@
   $("btnRegister").onclick = () => doAuth("register");
   $("lPin").addEventListener("keydown", e => { if (e.key === "Enter") doAuth("login"); });
   $("lUser").addEventListener("keydown", e => { if (e.key === "Enter") $("lPin").focus(); });
+  $("regOpen").onchange = async () => {
+    const on = $("regOpen").checked;
+    const r = await rpc("campanel_admin_set_registration", { ...tok(), p_open: on });
+    if (r.error) { $("regOpen").checked = !on; return setMsg($("adminMsg"), errText(r.error), "err"); }
+    setMsg($("adminMsg"), on ? "Sign-ups are open." : "Sign-ups are closed. Nobody new can create an account.", "ok");
+  };
   $("btnLogout").onclick = () => logout();
   $("btnRefresh").onclick = async () => {
     await checkCloud();
@@ -1928,7 +1968,7 @@
   $("camOffline").onchange = () => { saveCamPrefs(); if (localStream) rpc("campanel_camera_set_alert_offline", { ...tok(), p_cam_id: camId, p_on: $("camOffline").checked }); };
 
   $("btnStart").onclick = startCast;
-  $("btnStopCast").onclick = () => stopCast(false);
+  $("btnStopCast").onclick = () => { try { localStorage.removeItem(LS.camOn); } catch {} stopCast(false); };
   $("camName").onchange = () => {
     try { localStorage.setItem(LS.camName, camName()); } catch {}
     if (localStream) { trackPresence(); registerCamera(); broadcastState(); }
