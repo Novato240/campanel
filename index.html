@@ -19,6 +19,7 @@
     if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
   } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); }
+  try { document.documentElement.setAttribute("data-style", localStorage.getItem("campanel_style") || "glass"); } catch (e) { document.documentElement.setAttribute("data-style", "glass"); }
 </script>
 <style>
   :root{
@@ -137,67 +138,101 @@
   @media (max-width:760px){ .hdr-actions{padding-right:0;margin-top:2px} .corner{top:10px} }
   @media (max-width:560px){ body{padding-left:12px;padding-right:12px} .crow>span.lab{width:100%} }
 
-  /* ===== Liquid Glass look (same colors; translucent, blurred, rounded surfaces with specular edges) ===== */
-  :root{
+  /* ===== Liquid Glass look (style = "glass"; the "classic" style simply doesn't apply any of this) ===== */
+
+  :root[data-style=glass]{
     --glass:rgba(18,22,27,.52); --glass2:rgba(255,255,255,.07); --glass-brd:rgba(255,255,255,.14);
     --spec:inset 0 1px 0 rgba(255,255,255,.30), inset 0 -1px 0 rgba(255,255,255,.05), inset 0 0 0 1px rgba(255,255,255,.05);
     --blur:blur(22px) saturate(180%);
   }
-  :root[data-theme=light]{
+  :root[data-style=glass][data-theme=light]{
     --glass:rgba(255,255,255,.50); --glass2:rgba(255,255,255,.55); --glass-brd:rgba(255,255,255,.75);
     --spec:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.35);
   }
-  body::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
+  :root[data-style=glass] body::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
     background:
       radial-gradient(42% 38% at 12% 8%, color-mix(in srgb,var(--accent) 34%,transparent), transparent 70%),
       radial-gradient(40% 36% at 92% 90%, color-mix(in srgb,var(--accent) 22%,transparent), transparent 70%),
       radial-gradient(34% 30% at 78% 14%, rgba(255,255,255,.10), transparent 70%),
       radial-gradient(36% 32% at 18% 88%, rgba(255,255,255,.07), transparent 70%)}
-  :root[data-theme=light] body::before{opacity:.8}
-  header{border-bottom-color:transparent}
-  .card,.tile,.badge,.corner,.tabs,input,select,button.sec,.chip,code,.login .card{
+  :root[data-style=glass][data-theme=light] body::before{opacity:.8}
+  :root[data-style=glass] header{border-bottom-color:transparent}
+  :root[data-style=glass] .brand{letter-spacing:.08em}
+  :root[data-style=glass] .card,
+  :root[data-style=glass] .tile,
+  :root[data-style=glass] .badge,
+  :root[data-style=glass] .corner,
+  :root[data-style=glass] .tabs,
+  :root[data-style=glass] input,
+  :root[data-style=glass] select,
+  :root[data-style=glass] button.sec,
+  :root[data-style=glass] .chip,
+  :root[data-style=glass] code,
+  :root[data-style=glass] .login .card{
     -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
     background-color:var(--glass); border-color:var(--glass-brd); box-shadow:var(--spec), var(--shadow);
   }
-  .card,.tile{border-radius:24px}
-  .card{padding:18px}
-  .tile{overflow:hidden}
-  .vwrap{border-radius:16px;margin:0 8px}
-  .thead{padding:12px 14px 9px}
-  .tbar{padding:10px 12px 12px}
-  .tctl{border-top-color:var(--glass-brd)}
-  .tile.alert{box-shadow:0 0 0 2px var(--bad), 0 0 28px color-mix(in srgb,var(--bad) 55%,transparent), var(--spec)}
-  .badge,.chip{border-radius:999px;padding:5px 12px}
-  .chip{padding:3px 11px}
-  input,select{border-radius:14px;padding:10px 13px;background-color:var(--glass2);box-shadow:inset 0 1px 2px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.08)}
-  input[type=range],input[type=checkbox]{background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
-  button{border-radius:999px;padding:10px 18px}
-  button.sm,select.sm{padding:6px 13px}
-  button:not(.sec):not(.ghost):not(.danger),button.sec.on{
+  :root[data-style=glass] .card,
+  :root[data-style=glass] .tile{border-radius:24px}
+  :root[data-style=glass] .card{padding:18px}
+  :root[data-style=glass] .tile{overflow:hidden}
+  :root[data-style=glass] .vwrap{border-radius:16px;margin:0 8px}
+  :root[data-style=glass] .thead{padding:12px 14px 9px}
+  :root[data-style=glass] .tbar{padding:10px 12px 12px}
+  :root[data-style=glass] .tctl{border-top-color:var(--glass-brd)}
+  :root[data-style=glass] .tile.alert{box-shadow:0 0 0 2px var(--bad), 0 0 28px color-mix(in srgb,var(--bad) 55%,transparent), var(--spec)}
+  :root[data-style=glass] .badge,
+  :root[data-style=glass] .chip{border-radius:999px;padding:5px 12px}
+  :root[data-style=glass] .chip{padding:3px 11px}
+  :root[data-style=glass] input,
+  :root[data-style=glass] select{border-radius:14px;padding:10px 13px;background-color:var(--glass2);box-shadow:inset 0 1px 2px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.08)}
+  :root[data-style=glass] input[type=range],
+  :root[data-style=glass] input[type=checkbox]{background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
+  :root[data-style=glass] button{border-radius:999px;padding:10px 18px}
+  :root[data-style=glass] button.sm,
+  :root[data-style=glass] select.sm{padding:6px 13px}
+  :root[data-style=glass] button:not(.sec):not(.ghost):not(.danger),
+  :root[data-style=glass] button.sec.on{
     background-image:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 58%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.12), 0 6px 18px color-mix(in srgb,var(--accent) 38%,transparent)}
-  button.danger{background-image:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0) 58%);
+  :root[data-style=glass] button.danger{background-image:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0) 58%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 6px 18px color-mix(in srgb,var(--bad) 38%,transparent)}
-  button.sec:hover{background-color:var(--glass2)}
-  button.sec.on{border-color:transparent}
-  button.ghost{box-shadow:none}
-  button:active{transform:scale(.97)}
-  /* tabs become a floating glass segmented control */
+  :root[data-style=glass] button.sec:hover{background-color:var(--glass2)}
+  :root[data-style=glass] button.sec.on{border-color:transparent}
+  :root[data-style=glass] button.ghost{box-shadow:none}
+  :root[data-style=glass] button:active{transform:scale(.97)}
+  :root[data-style=glass] /* tabs become a floating glass segmented control */
   .tabs{border:1px solid var(--glass-brd);border-radius:999px;padding:4px;gap:4px;display:inline-flex;max-width:100%;margin-bottom:18px}
-  .tabs button{border:0;border-radius:999px;padding:8px 16px;box-shadow:none;background-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-  .tabs button.on{color:var(--text);background-color:var(--glass2);box-shadow:var(--spec), 0 2px 8px rgba(0,0,0,.18)}
-  .zdraw,.rec,.mot,.zhint{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  .rec,.mot{border-radius:999px;padding:4px 10px}
-  .offl{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px}
-  .wall:fullscreen .tile{background-color:rgba(18,22,27,.6)}
-  th,td{border-bottom-color:var(--glass-brd)}
+  :root[data-style=glass] .tabs button{border:0;border-radius:999px;padding:8px 16px;box-shadow:none;background-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  :root[data-style=glass] .tabs button.on{color:var(--text);background-color:var(--glass2);box-shadow:var(--spec), 0 2px 8px rgba(0,0,0,.18)}
+  :root[data-style=glass] .zdraw,
+  :root[data-style=glass] .rec,
+  :root[data-style=glass] .mot,
+  :root[data-style=glass] .zhint{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  :root[data-style=glass] .rec,
+  :root[data-style=glass] .mot{border-radius:999px;padding:4px 10px}
+  :root[data-style=glass] .offl{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px}
+  :root[data-style=glass] .wall:fullscreen .tile{background-color:rgba(18,22,27,.6)}
+  :root[data-style=glass] th,
+  :root[data-style=glass] td{border-bottom-color:var(--glass-brd)}
   @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-    .card,.tile,.badge,.corner,.tabs,input,select,button.sec,.chip,code{background-color:var(--panel)}
+    :root[data-style=glass] .card,
+  :root[data-style=glass] .tile,
+  :root[data-style=glass] .badge,
+  :root[data-style=glass] .corner,
+  :root[data-style=glass] .tabs,
+  :root[data-style=glass] input,
+  :root[data-style=glass] select,
+  :root[data-style=glass] button.sec,
+  :root[data-style=glass] .chip,
+  :root[data-style=glass] code{background-color:var(--panel)}
+  
   }
+
 </style>
 </head>
 <body>
-<button id="themeBtn" class="sec sm corner" title="Switch light / dark theme">◐ Theme</button>
+<button id="themeBtn" class="sec sm corner" title="Switch look: Glass / Classic, dark / light">◐ Theme</button>
 <div class="wrap">
 
   <!-- LOGIN -->
@@ -482,12 +517,23 @@
   })();
 
   /* theme */
+  // theme button cycles: Glass dark -> Glass light -> Classic dark -> Classic light
+  const THEMES = [["glass", "dark"], ["glass", "light"], ["classic", "dark"], ["classic", "light"]];
+  function applyLook(style, mode) {
+    const r = document.documentElement;
+    r.setAttribute("data-style", style); r.setAttribute("data-theme", mode);
+    try { localStorage.setItem("campanel_style", style); localStorage.setItem(LS.theme, mode); } catch {}
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = mode === "light" ? "#eeece6" : "#0a0c0f";
+    $("themeBtn").textContent = "◐ " + (style === "glass" ? "Glass" : "Classic") + " · " + (mode === "light" ? "Light" : "Dark");
+  }
   $("themeBtn").onclick = () => {
-    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
-    document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem(LS.theme, next); } catch {}
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = next === "light" ? "#eeece6" : "#0a0c0f";
+    const r = document.documentElement, cur = [r.getAttribute("data-style") || "glass", r.getAttribute("data-theme") || "dark"];
+    const i = THEMES.findIndex(t => t[0] === cur[0] && t[1] === cur[1]);
+    const n = THEMES[(i + 1) % THEMES.length];
+    applyLook(n[0], n[1]);
   };
+  applyLook(document.documentElement.getAttribute("data-style") || "glass", document.documentElement.getAttribute("data-theme") || "dark");
+
 
   let wakeLock = null;
   async function keepAwake() {
