@@ -19,7 +19,6 @@
     if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
   } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); }
-  try { document.documentElement.setAttribute("data-style", localStorage.getItem("campanel_style") || "glass"); } catch (e) { document.documentElement.setAttribute("data-style", "glass"); }
 </script>
 <style>
   :root{
@@ -137,102 +136,10 @@
   .hdr-actions{padding-right:92px}
   @media (max-width:760px){ .hdr-actions{padding-right:0;margin-top:2px} .corner{top:10px} }
   @media (max-width:560px){ body{padding-left:12px;padding-right:12px} .crow>span.lab{width:100%} }
-
-  /* ===== Glass look (style "glass"; "classic" ignores all of this) ===== */
-  :root[data-style=glass]{--glass:rgba(24,28,36,.36);--glass2:rgba(255,255,255,.10);--glass-brd:rgba(255,255,255,.15);
-  --spec:inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 .5px rgba(255,255,255,.10);
-  --blur:blur(34px) saturate(190%);--shadow:0 10px 36px rgba(0,0,0,.24)}
-  :root[data-style=glass][data-theme=light]{--glass:rgba(255,255,255,.40);--glass2:rgba(255,255,255,.55);--glass-brd:rgba(255,255,255,.75);
-  --spec:inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 .5px rgba(255,255,255,.6);--shadow:0 10px 36px rgba(40,50,80,.10)}
-  :root[data-style=glass] body{background-image:none}
-  :root[data-style=glass] body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(46% 40% at 10% 6%, color-mix(in srgb,var(--accent) 40%,transparent), transparent 72%),
-    radial-gradient(44% 40% at 94% 92%, color-mix(in srgb,var(--accent) 26%,transparent), transparent 72%),
-    radial-gradient(38% 34% at 82% 12%, rgba(255,255,255,.12), transparent 72%),
-    radial-gradient(40% 36% at 14% 90%, rgba(255,255,255,.08), transparent 72%);
-  animation:glassdrift 28s ease-in-out infinite alternate}
-  @keyframes glassdrift{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(2%,2%,0) scale(1.08)}}
-  @media (prefers-reduced-motion:reduce){  :root[data-style=glass] body::before{animation:none}
-}
-  :root[data-style=glass] header{border-bottom-color:transparent}
-  :root[data-style=glass] .brand{letter-spacing:.06em}
-  :root[data-style=glass] .card,
-  :root[data-style=glass] .tile,
-  :root[data-style=glass] .badge,
-  :root[data-style=glass] .corner,
-  :root[data-style=glass] .tabs,
-  :root[data-style=glass] .chip,
-  :root[data-style=glass] code{
-  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
-  background-color:var(--glass);border-color:var(--glass-brd);box-shadow:var(--spec),var(--shadow)}
-  :root[data-style=glass] .card,
-  :root[data-style=glass] .tile{border-radius:28px}
-  :root[data-style=glass] .card{padding:20px}
-  :root[data-style=glass] .tile{overflow:hidden}
-  :root[data-style=glass] .vwrap{border-radius:20px;margin:0 10px}
-  :root[data-style=glass] .thead{padding:13px 16px 10px}
-  :root[data-style=glass] .tbar{padding:11px 14px 14px}
-  :root[data-style=glass] .tctl{border-top-color:var(--glass-brd)}
-  :root[data-style=glass] .tile.alert{box-shadow:0 0 0 2px var(--bad),0 0 30px color-mix(in srgb,var(--bad) 50%,transparent),var(--spec)}
-  :root[data-style=glass] .badge,
-  :root[data-style=glass] .chip{border-radius:999px;padding:5px 13px}
-  :root[data-style=glass] .chip{padding:3px 11px}
-  :root[data-style=glass] input,
-  :root[data-style=glass] select{
-  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
-  background-color:var(--glass2);border:1px solid transparent;border-radius:16px;padding:10px 14px;box-shadow:var(--spec)}
-  :root[data-style=glass] input:focus,
-  :root[data-style=glass] select:focus{border-color:color-mix(in srgb,var(--accent) 70%,transparent)}
-  :root[data-style=glass] input[type=range],
-  :root[data-style=glass] input[type=checkbox]{background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0}
-  :root[data-style=glass] button{border-radius:999px;padding:10px 18px}
-  :root[data-style=glass] button.sm,
-  :root[data-style=glass] select.sm{padding:6px 14px}
-  :root[data-style=glass] button.sec{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);background-color:var(--glass2);border-color:transparent;box-shadow:var(--spec)}
-  :root[data-style=glass] button.sec:hover{background-color:color-mix(in srgb,var(--glass2) 70%,var(--text) 12%)}
-  :root[data-style=glass] button:not(.sec):not(.ghost):not(.danger),
-  :root[data-style=glass] button.sec.on{
-  background-image:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0) 60%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px color-mix(in srgb,var(--accent) 32%,transparent)}
-  :root[data-style=glass] button.sec.on{border-color:transparent}
-  :root[data-style=glass] button.danger{background-image:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px color-mix(in srgb,var(--bad) 32%,transparent)}
-  :root[data-style=glass] button.ghost{box-shadow:none}
-  :root[data-style=glass] button:active{transform:scale(.97)}
-  :root[data-style=glass] .tabs{border:1px solid var(--glass-brd);border-radius:999px;padding:4px;gap:2px;display:inline-flex;max-width:100%;margin-bottom:20px}
-  :root[data-style=glass] .tabs button{border:0;border-radius:999px;padding:8px 16px;box-shadow:none;background-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-  :root[data-style=glass] .tabs button.on{color:var(--text);background-color:rgba(255,255,255,.18);box-shadow:var(--spec),0 2px 10px rgba(0,0,0,.12)}
-  :root[data-style=glass][data-theme=light] .tabs button.on{background-color:rgba(255,255,255,.85)}
-  :root[data-style=glass] .zdraw,
-  :root[data-style=glass] .rec,
-  :root[data-style=glass] .mot,
-  :root[data-style=glass] .zhint{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  :root[data-style=glass] .rec,
-  :root[data-style=glass] .mot{border-radius:999px;padding:4px 10px}
-  :root[data-style=glass] .offl{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:20px}
-  :root[data-style=glass] .wall:fullscreen .tile{background-color:rgba(18,22,27,.6)}
-  :root[data-style=glass] th,
-  :root[data-style=glass] td{border-bottom-color:var(--glass-brd)}
-  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){  :root[data-style=glass] .card,
-  :root[data-style=glass] .tile,
-  :root[data-style=glass] .badge,
-  :root[data-style=glass] .corner,
-  :root[data-style=glass] .tabs,
-  :root[data-style=glass] input,
-  :root[data-style=glass] select,
-  :root[data-style=glass] button.sec,
-  :root[data-style=glass] .chip,
-  :root[data-style=glass] code{background-color:var(--panel)}
-}
 </style>
 </head>
 <body>
-<select id="themeBtn" class="sm corner" title="Theme" aria-label="Theme">
-  <option value="glass|dark">Glass · Dark</option>
-  <option value="glass|light">Glass · Light</option>
-  <option value="classic|dark">Classic · Dark</option>
-  <option value="classic|light">Classic · Light</option>
-</select>
+<button id="themeBtn" class="sec sm corner" title="Switch light / dark theme">◐ Theme</button>
 <div class="wrap">
 
   <!-- LOGIN -->
@@ -517,16 +424,12 @@
   })();
 
   /* theme */
-  // theme drop-down: Glass / Classic x Dark / Light
-  function applyLook(style, mode) {
-    const r = document.documentElement;
-    r.setAttribute("data-style", style); r.setAttribute("data-theme", mode);
-    try { localStorage.setItem("campanel_style", style); localStorage.setItem(LS.theme, mode); } catch {}
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = mode === "light" ? "#eeece6" : "#0a0c0f";
-    $("themeBtn").value = style + "|" + mode;
-  }
-  $("themeBtn").onchange = () => { const v = $("themeBtn").value.split("|"); applyLook(v[0], v[1]); };
-  applyLook(document.documentElement.getAttribute("data-style") || "glass", document.documentElement.getAttribute("data-theme") || "dark");
+  $("themeBtn").onclick = () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem(LS.theme, next); } catch {}
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = next === "light" ? "#eeece6" : "#0a0c0f";
+  };
 
 
   let wakeLock = null;
