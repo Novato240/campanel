@@ -955,7 +955,31 @@
     $("camQuality").value = camPrefs.quality;
   }
 
-  async function startCast() {
+  let casting = false, camLockRelease = null, lockDenied = false;
+  // only one tab per browser may be "the camera": a second tab must not auto-start a duplicate
+  function takeCamLock() {
+    if (camLockRelease) return Promise.resolve(true);
+    if (!navigator.locks) return Promise.resolve(true);
+    return new Promise(res => {
+      navigator.locks.request("campanel-camera", { ifAvailable: true }, lock => {
+        if (!lock) { res(false); return; }
+        res(true);
+        return new Promise(r => { camLockRelease = r; });
+      }).catch(() => res(true));
+    });
+  }
+  function dropCamLock() { if (camLockRelease) { camLockRelease(); camLockRelease = null; } }
+  async function startCast(auto) {        // guarded so auto-resume and a tap on Start can never run twice at once
+    if (casting || localStream) return;
+    casting = true;
+    try {
+      const got = await takeCamLock();
+      lockDenied = !got;
+      if (!got && auto) return;           // another tab of this browser is already the camera
+      await startCastInner();
+    } finally { casting = false; if (!localStream) dropCamLock(); }
+  }
+  async function startCastInner() {
     if (!auth) return;
     if (!sb || !channelReady) return setMsg($("castMsg"), "Live link not ready yet. Check the badge at the top, then try again.", "err");
     if (!navigator.mediaDevices?.getUserMedia) return setMsg($("castMsg"), "Camera not available (needs HTTPS and a supported browser).", "err");
@@ -997,7 +1021,8 @@
     if (!on) return;
     autoTried = true;
     setMsg($("castMsg"), "Resuming the camera…");
-    await startCast();
+    await startCast(true);
+    if (lockDenied && !localStream) return setMsg($("castMsg"), "");     // another tab on this device is already the camera
     if (!localStream) setMsg($("castMsg"), "Could not restart the camera by itself (the browser may need a tap). Press Start camera.", "err");
   }
   // the OS can kill the camera while the phone is locked / app backgrounded: bring it back
@@ -1007,6 +1032,7 @@
     catch (e) { setMsg($("castMsg"), "Camera was interrupted. Press Stop, then Start camera.", "err"); }
   }
   function stopCast(silent) {
+    dropCamLock();
     if (localStream) {
       send("broadcaster-stop", { camId });
       rpc("campanel_camera_set_active", { ...tok(), p_cam_id: camId, p_active: false });   // intentional stop: no "offline" alert
@@ -1967,7 +1993,7 @@
   $("camClip").onchange = saveCamPrefs;
   $("camOffline").onchange = () => { saveCamPrefs(); if (localStream) rpc("campanel_camera_set_alert_offline", { ...tok(), p_cam_id: camId, p_on: $("camOffline").checked }); };
 
-  $("btnStart").onclick = startCast;
+  $("btnStart").onclick = () => startCast(false);
   $("btnStopCast").onclick = () => { try { localStorage.removeItem(LS.camOn); } catch {} stopCast(false); };
   $("camName").onchange = () => {
     try { localStorage.setItem(LS.camName, camName()); } catch {}
